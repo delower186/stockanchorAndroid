@@ -1,5 +1,6 @@
 package com.sandalia.stockanchor.data.repo
 
+import com.sandalia.stockanchor.util.Analytics
 import com.sandalia.stockanchor.R
 import com.sandalia.stockanchor.util.str
 import androidx.room.withTransaction
@@ -260,6 +261,7 @@ class StockRepository(
         val subtotal = lines.sumOf { it.lineTotal }
         val totalMinor = Money.toMinor(subtotal - discount.coerceIn(0.0, subtotal))
         checkPayments(payments, totalMinor)
+        logSale(totalMinor, customerId != null, payments)
         if (cloud) {
             val created = api.call {
                 createSale(SaleRequest(customerId, warehouseId, discount, note.nb(),
@@ -299,14 +301,24 @@ class StockRepository(
     /** Records a later payment (e.g. the customer pays off what is due). */
     suspend fun addPayment(saleId: Long, draft: PaymentDraft) {
         if (cloud) {
-            api.call { addPayment(saleId, draft.toRequest()) }; sync.pull(); return
-        }
-        db.withTransaction {
+            api.call { addPayment(saleId, draft.toRequest()) }; sync.pull()
+        } else db.withTransaction {
             val sale = openSale(saleId)
             checkPayments(listOf(draft), sale.amountDue)
             tx.insertPayments(listOf(draft.toEntity(saleId)))
             recalculate(saleId)
         }
+        Analytics.log(Analytics.Event.PAYMENT_RECORDED, "payment_method" to draft.method.key)
+    }
+
+    /** Analytics: only the status, the method kind and whether a customer was picked. No amounts, names or references. */
+    private fun logSale(totalMinor: Long, withCustomer: Boolean, payments: List<PaymentDraft>) {
+        val paid = payments.sumOf { it.amountMinor ?: 0L }
+        val methods = payments.map { it.method.key }.distinct()
+        Analytics.log(Analytics.Event.SALE_CREATED,
+            "payment_status" to PaymentStatus.of(totalMinor, paid),
+            "payment_method" to (methods.singleOrNull() ?: if (methods.isEmpty()) "none" else "mixed"),
+            "with_customer" to withCustomer)
     }
 
     /** Corrects a payment; paid / due / status follow. */

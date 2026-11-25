@@ -680,4 +680,16 @@
     <string name="supplier_history_x_x_x">%1$s bought · last cost %2$s · %3$s</string>
     <string name="use_a_listed_currency">Choose a currency from the list to save it to the cloud.</string>
     <string name="walk_in_customer">Walk-in customer</string>
+    <string name="advertisement">Advertisement</string>
+    <string name="ads_and_privacy">Ads &amp; privacy</string>
+    <string name="remove_ads_title">Remove ads</string>
+    <string name="remove_ads_text">A one-time purchase that removes ads on this Google account for good.</string>
+    <string name="remove_ads_for_x">Remove ads · %1$s</string>
+    <string name="remove_ads_done">Ads are removed. Thank you for your support!</string>
+    <string name="remove_ads_thanks">Thanks! Ads are removed.</string>
+    <string name="remove_ads_pending">Payment pending. Ads are removed once Google Play confirms it.</string>
+    <string name="remove_ads_unavailable">Remove ads isn\'t available right now. Check your connection to Google Play.</string>
+    <string name="remove_ads_checking">Checking your purchases…</string>
+    <string name="no_ads_on_premium">Premium has no ads.</string>
+    <string name="privacy_and_ad_settings">Privacy &amp; ad settings</string>
 </resources>

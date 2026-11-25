@@ -1,5 +1,6 @@
 package com.sandalia.stockanchor.billing
 
+import com.sandalia.stockanchor.util.Analytics
 import com.sandalia.stockanchor.R
 import com.sandalia.stockanchor.util.str
 import android.app.Activity
@@ -221,6 +222,7 @@ class BillingManager(context: Context, private val session: SessionStore, privat
             return
         }
         pendingPlanId = offer.planId
+        Analytics.log(Analytics.Event.PURCHASE_START, "product" to "premium")
         val params = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(
                 listOf(
@@ -237,7 +239,8 @@ class BillingManager(context: Context, private val session: SessionStore, privat
 
     override fun onPurchasesUpdated(result: BillingResult, purchases: MutableList<Purchase>?) {
         when (result.responseCode) {
-            BillingClient.BillingResponseCode.OK -> purchases?.forEach { handle(it) }
+            // Only the subscription; Remove Ads has its own client (ads/RemoveAdsManager)
+            BillingClient.BillingResponseCode.OK -> purchases?.filterNot { BuildConfig.REMOVE_ADS_PRODUCT_ID in it.products }?.forEach { handle(it) }
             BillingClient.BillingResponseCode.USER_CANCELED -> _events.tryEmit(PurchaseEvent.Cancelled)
             BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED ->
                 _events.tryEmit(PurchaseEvent.Error(str(R.string.you_already_own_premium_use_restore)))

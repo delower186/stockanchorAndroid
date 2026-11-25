@@ -680,4 +680,16 @@
     <string name="supplier_history_x_x_x">%1$s কেনা · সর্বশেষ মূল্য %2$s · %3$s</string>
     <string name="use_a_listed_currency">ক্লাউডে সংরক্ষণ করতে তালিকা থেকে একটি মুদ্রা বাছাই করুন।</string>
     <string name="walk_in_customer">সাধারণ ক্রেতা</string>
+    <string name="advertisement">বিজ্ঞাপন</string>
+    <string name="ads_and_privacy">বিজ্ঞাপন ও গোপনীয়তা</string>
+    <string name="remove_ads_title">বিজ্ঞাপন সরান</string>
+    <string name="remove_ads_text">এককালীন কেনাকাটা, যা এই Google অ্যাকাউন্টে চিরতরে বিজ্ঞাপন সরিয়ে দেয়।</string>
+    <string name="remove_ads_for_x">বিজ্ঞাপন সরান · %1$s</string>
+    <string name="remove_ads_done">বিজ্ঞাপন সরানো হয়েছে। আপনার সহায়তার জন্য ধন্যবাদ!</string>
+    <string name="remove_ads_thanks">ধন্যবাদ! বিজ্ঞাপন সরানো হয়েছে।</string>
+    <string name="remove_ads_pending">পেমেন্ট অপেক্ষমাণ। Google Play নিশ্চিত করলে বিজ্ঞাপন সরানো হবে।</string>
+    <string name="remove_ads_unavailable">এখন বিজ্ঞাপন সরানো যাচ্ছে না। Google Play-এর সংযোগ দেখুন।</string>
+    <string name="remove_ads_checking">আপনার কেনাকাটা যাচাই করা হচ্ছে…</string>
+    <string name="no_ads_on_premium">প্রিমিয়ামে কোনো বিজ্ঞাপন নেই।</string>
+    <string name="privacy_and_ad_settings">গোপনীয়তা ও বিজ্ঞাপন সেটিংস</string>
 </resources>

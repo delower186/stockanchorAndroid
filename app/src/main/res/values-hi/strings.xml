@@ -680,4 +680,16 @@
     <string name="supplier_history_x_x_x">%1$s खरीदा · आख़िरी लागत %2$s · %3$s</string>
     <string name="use_a_listed_currency">क्लाउड में सहेजने के लिए सूची से मुद्रा चुनें।</string>
     <string name="walk_in_customer">सामान्य ग्राहक</string>
+    <string name="advertisement">विज्ञापन</string>
+    <string name="ads_and_privacy">विज्ञापन और गोपनीयता</string>
+    <string name="remove_ads_title">विज्ञापन हटाएँ</string>
+    <string name="remove_ads_text">एक बार की खरीद, जो इस Google खाते पर विज्ञापन हमेशा के लिए हटा देती है।</string>
+    <string name="remove_ads_for_x">विज्ञापन हटाएँ · %1$s</string>
+    <string name="remove_ads_done">विज्ञापन हटा दिए गए हैं। आपके समर्थन के लिए धन्यवाद!</string>
+    <string name="remove_ads_thanks">धन्यवाद! विज्ञापन हटा दिए गए।</string>
+    <string name="remove_ads_pending">भुगतान लंबित है। Google Play पुष्टि करते ही विज्ञापन हट जाएँगे।</string>
+    <string name="remove_ads_unavailable">अभी विज्ञापन हटाना उपलब्ध नहीं है। Google Play से कनेक्शन जाँचें।</string>
+    <string name="remove_ads_checking">आपकी खरीदारी जाँची जा रही है…</string>
+    <string name="no_ads_on_premium">प्रीमियम में कोई विज्ञापन नहीं है।</string>
+    <string name="privacy_and_ad_settings">गोपनीयता और विज्ञापन सेटिंग</string>
 </resources>

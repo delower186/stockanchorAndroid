@@ -17,6 +17,25 @@ val keystoreProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// Firebase Analytics needs google-services.json from your Firebase project (never committed with made-up values):
+//   app/google-services.json        production project (release builds)
+//   app/src/debug/google-services.json  optional separate test project, so debug events never reach production data
+// Without it the app builds and runs normally and sends no analytics.
+if (file("google-services.json").exists() || file("src/debug/google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
+// AdMob IDs. Debug builds always use Google's test IDs (never live ads while testing). For release, put the real IDs
+// in ~/.gradle/gradle.properties or pass -P: ADMOB_APP_ID=ca-app-pub-…~…  ADMOB_BANNER_ID=ca-app-pub-…/…
+// Without ADMOB_BANNER_ID a release build shows no ads.
+val admobTestAppId = "ca-app-pub-3940256099942544~3347511713"
+val admobTestBannerId = "ca-app-pub-3940256099942544/9214589741"
+val admobAppId = (findProperty("ADMOB_APP_ID") as String?) ?: admobTestAppId
+val admobBannerId = (findProperty("ADMOB_BANNER_ID") as String?).orEmpty()
+check(admobBannerId.isEmpty() || findProperty("ADMOB_APP_ID") != null) {
+    "ADMOB_BANNER_ID is set but ADMOB_APP_ID isn't: a real ad unit needs its real AdMob app ID."
+}
+
 android {
     namespace = "com.sandalia.stockanchor"
     compileSdk = 37
@@ -39,6 +58,9 @@ android {
         buildConfigField("String", "TRIAL_OFFER_ID", "\"free-trial-1-month\"")
         // Company web panel opened from More → "Open web panel" (Premium only)
         buildConfigField("String", "WEB_PANEL_URL", "\"https://stockanchor.sandalia.bd\"")
+        // One-time Play product that removes ads for good (Play Console → Monetize → In-app products).
+        // Must match GOOGLE_PLAY_REMOVE_ADS_ID on the server.
+        buildConfigField("String", "REMOVE_ADS_PRODUCT_ID", "\"remove_ads\"")
     }
 
     signingConfigs {
@@ -60,6 +82,10 @@ android {
             buildConfigField("boolean", "ALLOW_SERVER_OVERRIDE", "true")
             // Plain http to the local dev server (10.0.2.2:8000)
             manifestPlaceholders["usesCleartextTraffic"] = "true"
+            manifestPlaceholders["admobAppId"] = admobTestAppId
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"$admobTestBannerId\"")
+            // Debug builds send analytics only when built with -PanalyticsInDebug=true (for DebugView checks)
+            buildConfigField("boolean", "ANALYTICS_ENABLED", (findProperty("analyticsInDebug") == "true").toString())
         }
         release {
             isMinifyEnabled = true
@@ -70,6 +96,9 @@ android {
             buildConfigField("boolean", "ALLOW_TEST_PURCHASES", "false")
             buildConfigField("boolean", "ALLOW_SERVER_OVERRIDE", "false")
             manifestPlaceholders["usesCleartextTraffic"] = "false"
+            manifestPlaceholders["admobAppId"] = admobAppId
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"$admobBannerId\"")
+            buildConfigField("boolean", "ANALYTICS_ENABLED", "true")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
@@ -136,6 +165,14 @@ dependencies {
 
     // Subscriptions
     implementation("com.android.billingclient:billing-ktx:8.3.0")
+
+    // Banner ads for Basic users who haven't bought Remove Ads, with Google's consent form (GDPR/TCF)
+    implementation("com.google.android.gms:play-services-ads:24.4.0")
+    implementation("com.google.android.ump:user-messaging-platform:3.2.0")
+
+    // Firebase Analytics (active only with google-services.json and consent; see the top of this file)
+    implementation(platform("com.google.firebase:firebase-bom:34.0.0"))
+    implementation("com.google.firebase:firebase-analytics")
 
     // Unit tests for money, payment status and currency rules (./gradlew testDebugUnitTest)
     testImplementation("junit:junit:4.13.2")

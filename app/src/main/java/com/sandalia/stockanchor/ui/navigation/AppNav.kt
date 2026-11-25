@@ -1,5 +1,6 @@
 package com.sandalia.stockanchor.ui.navigation
 
+import com.sandalia.stockanchor.util.Analytics
 import androidx.annotation.StringRes
 import com.sandalia.stockanchor.R
 import com.sandalia.stockanchor.util.str
@@ -136,6 +137,11 @@ fun AppNav(startRoute: String?, onStartRouteConsumed: () -> Unit) {
     // Members without sales.create don't get the Sell tab.
     val visibleTabs = tabs.filter { it.route != Routes.SELL || session.can(Perm.SALES_CREATE) }
     val showBar = tabs.any { it.route == current }
+    // Analytics: which screen was opened, by its fixed route name only ("sale/{id}" → "sale"), never ids or arguments.
+    LaunchedEffect(current) {
+        current?.substringBefore('/')?.substringBefore('?')?.takeIf { it.isNotBlank() }
+            ?.let { Analytics.log(Analytics.Event.FEATURE_USED, "feature" to it) }
+    }
 
     LaunchedEffect(startRoute) {
         if (startRoute != null) {

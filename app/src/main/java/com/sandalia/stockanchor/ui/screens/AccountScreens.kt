@@ -1,5 +1,6 @@
 package com.sandalia.stockanchor.ui.screens
 
+import com.sandalia.stockanchor.util.Analytics
 import com.sandalia.stockanchor.R
 import com.sandalia.stockanchor.ui.components.FormField
 import com.sandalia.stockanchor.util.FieldLimit
@@ -232,13 +233,18 @@ fun PaywallScreen(nav: NavHostController) {
     LaunchedEffect(Unit) {
         container.billing.events.collect { e ->
             when (e) {
-                is PurchaseEvent.Success ->
+                is PurchaseEvent.Success -> {
+                    Analytics.log(Analytics.Event.PURCHASE_COMPLETE, "product" to "premium")
                     if (container.session.current.loggedIn) runner.run {
                         if (container.account.verifyPendingPurchase()) activation.begin() else runner.toast(str(R.string.we_couldn_t_confirm_the_subscription))
                     } else nav.navigate(Routes.account("upgrade"))
+                }
                 PurchaseEvent.Pending -> runner.toast(str(R.string.payment_pending_premium_unlocks_as_soon))
-                PurchaseEvent.Cancelled -> Unit
-                is PurchaseEvent.Error -> runner.toast(e.message)
+                PurchaseEvent.Cancelled -> Analytics.log(Analytics.Event.PURCHASE_FAILED, "product" to "premium", "reason" to "cancelled")
+                is PurchaseEvent.Error -> {
+                    Analytics.log(Analytics.Event.PURCHASE_FAILED, "product" to "premium", "reason" to "error")
+                    runner.toast(e.message)
+                }
             }
         }
     }
@@ -881,6 +887,37 @@ fun SettingsScreen(nav: NavHostController) {
                     Modifier.fillMaxWidth(),
                 )
                 Text(str(R.string.language_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            // Ads (Basic only): remove them for good with a one-time purchase; consent can be changed at any time.
+            val removedAds by container.removeAds.entitled.collectAsStateWithLifecycle()
+            val adsPrice by container.removeAds.price.collectAsStateWithLifecycle()
+            val adsPending by container.removeAds.pending.collectAsStateWithLifecycle()
+            val privacyRequired by container.ads.privacyOptionsRequired.collectAsStateWithLifecycle()
+            if (!session.premiumActive || removedAds || privacyRequired) {
+                SectionTitle(str(R.string.ads_and_privacy))
+                AppCard(Modifier.fillMaxWidth()) {
+                    val activity = LocalActivity.current
+                    when {
+                        removedAds -> Text(str(R.string.remove_ads_done), style = MaterialTheme.typography.bodyMedium)
+                        session.premiumActive -> Text(str(R.string.no_ads_on_premium), style = MaterialTheme.typography.bodyMedium)
+                        else -> {
+                            Text(str(R.string.remove_ads_title), style = MaterialTheme.typography.titleSmall)
+                            Text(if (adsPending) str(R.string.remove_ads_pending) else str(R.string.remove_ads_text),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                                Button(onClick = { activity?.let { container.removeAds.buy(it) } }, enabled = !adsPending) {
+                                    Text(adsPrice?.let { str(R.string.remove_ads_for_x, it) } ?: str(R.string.remove_ads_title))
+                                }
+                                TextButton(onClick = { container.removeAds.connect(); runner.toast(str(R.string.remove_ads_checking)) }) {
+                                    Text(str(R.string.restore_purchase))
+                                }
+                            }
+                        }
+                    }
+                    if (privacyRequired) TextButton(onClick = { activity?.let { container.ads.showPrivacyOptions(it) } }) {
+                        Text(str(R.string.privacy_and_ad_settings))
+                    }
+                }
             }
             SectionTitle(str(R.string.notifications))
             AppCard(Modifier.fillMaxWidth()) {

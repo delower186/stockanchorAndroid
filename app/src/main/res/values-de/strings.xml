@@ -680,4 +680,16 @@
     <string name="supplier_history_x_x_x">%1$s gekauft · letzter Preis %2$s · %3$s</string>
     <string name="use_a_listed_currency">Wähle eine Währung aus der Liste, um sie in der Cloud zu speichern.</string>
     <string name="walk_in_customer">Laufkunde</string>
+    <string name="advertisement">Anzeige</string>
+    <string name="ads_and_privacy">Werbung &amp; Datenschutz</string>
+    <string name="remove_ads_title">Werbung entfernen</string>
+    <string name="remove_ads_text">Ein einmaliger Kauf, der die Werbung für dieses Google-Konto dauerhaft entfernt.</string>
+    <string name="remove_ads_for_x">Werbung entfernen · %1$s</string>
+    <string name="remove_ads_done">Die Werbung ist entfernt. Danke für deine Unterstützung!</string>
+    <string name="remove_ads_thanks">Danke! Die Werbung ist entfernt.</string>
+    <string name="remove_ads_pending">Zahlung ausstehend. Die Werbung wird entfernt, sobald Google Play sie bestätigt.</string>
+    <string name="remove_ads_unavailable">Werbung entfernen ist gerade nicht verfügbar. Prüfe deine Verbindung zu Google Play.</string>
+    <string name="remove_ads_checking">Deine Käufe werden geprüft…</string>
+    <string name="no_ads_on_premium">Premium ist werbefrei.</string>
+    <string name="privacy_and_ad_settings">Datenschutz- &amp; Werbeeinstellungen</string>
 </resources>

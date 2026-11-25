@@ -71,6 +71,7 @@ import com.sandalia.stockanchor.data.local.SupplierEntity
 import com.sandalia.stockanchor.data.local.WarehouseEntity
 import com.sandalia.stockanchor.domain.Perm
 import com.sandalia.stockanchor.ui.components.AppCard
+import com.sandalia.stockanchor.ui.components.BannerAd
 import com.sandalia.stockanchor.ui.components.ConfirmDialog
 import com.sandalia.stockanchor.ui.components.DropdownField
 import com.sandalia.stockanchor.ui.components.EmptyState
@@ -199,6 +200,7 @@ fun ProductsScreen(nav: NavHostController) {
                             }
                         }
                     }
+                    item { BannerAd(Modifier.padding(top = 8.dp)) }
                 }
             }
         }

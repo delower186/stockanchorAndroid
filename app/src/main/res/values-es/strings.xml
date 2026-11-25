@@ -686,4 +686,16 @@
     <string name="supplier_history_x_x_x">%1$s comprados · último coste %2$s · %3$s</string>
     <string name="use_a_listed_currency">Elige una moneda de la lista para guardarla en la nube.</string>
     <string name="walk_in_customer">Cliente ocasional</string>
+    <string name="advertisement">Publicidad</string>
+    <string name="ads_and_privacy">Anuncios y privacidad</string>
+    <string name="remove_ads_title">Quitar anuncios</string>
+    <string name="remove_ads_text">Una compra única que quita los anuncios de esta cuenta de Google para siempre.</string>
+    <string name="remove_ads_for_x">Quitar anuncios · %1$s</string>
+    <string name="remove_ads_done">Los anuncios se han quitado. ¡Gracias por tu apoyo!</string>
+    <string name="remove_ads_thanks">¡Gracias! Se han quitado los anuncios.</string>
+    <string name="remove_ads_pending">Pago pendiente. Los anuncios se quitarán cuando Google Play lo confirme.</string>
+    <string name="remove_ads_unavailable">Quitar anuncios no está disponible ahora. Revisa tu conexión con Google Play.</string>
+    <string name="remove_ads_checking">Comprobando tus compras…</string>
+    <string name="no_ads_on_premium">Premium no tiene anuncios.</string>
+    <string name="privacy_and_ad_settings">Privacidad y anuncios</string>
 </resources>

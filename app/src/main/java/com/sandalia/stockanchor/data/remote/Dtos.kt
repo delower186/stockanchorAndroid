@@ -229,6 +229,11 @@ data class CustomerRequest(val name: String, val phone: String?, val email: Stri
 
 data class CancelRequest(val reason: String?)
 
+data class RemoveAdsRequest(val purchaseToken: String)
+
+/** [state]: purchased | pending | canceled | invalid. */
+data class RemoveAdsResponse(val entitled: Boolean? = null, val state: String? = null)
+
 /** [date] is ISO-8601 with offset. */
 data class ExpenseRequest(val category: String, val amount: Double, val date: String, val note: String?)
 

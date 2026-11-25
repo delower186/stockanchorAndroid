@@ -704,4 +704,16 @@
     <string name="supplier_history_x_x_x">تم شراء %1$s · آخر تكلفة %2$s · %3$s</string>
     <string name="use_a_listed_currency">اختر عملة من القائمة لحفظها في السحابة.</string>
     <string name="walk_in_customer">عميل عابر</string>
+    <string name="advertisement">إعلان</string>
+    <string name="ads_and_privacy">الإعلانات والخصوصية</string>
+    <string name="remove_ads_title">إزالة الإعلانات</string>
+    <string name="remove_ads_text">شراء لمرة واحدة يزيل الإعلانات نهائيًا من حساب Google هذا.</string>
+    <string name="remove_ads_for_x">إزالة الإعلانات · %1$s</string>
+    <string name="remove_ads_done">تمت إزالة الإعلانات. شكرًا لدعمك!</string>
+    <string name="remove_ads_thanks">شكرًا! تمت إزالة الإعلانات.</string>
+    <string name="remove_ads_pending">الدفع قيد الانتظار. ستُزال الإعلانات بعد تأكيد Google Play.</string>
+    <string name="remove_ads_unavailable">إزالة الإعلانات غير متاحة الآن. تحقق من اتصالك بـ Google Play.</string>
+    <string name="remove_ads_checking">جارٍ التحقق من مشترياتك…</string>
+    <string name="no_ads_on_premium">لا إعلانات في Premium.</string>
+    <string name="privacy_and_ad_settings">إعدادات الخصوصية والإعلانات</string>
 </resources>

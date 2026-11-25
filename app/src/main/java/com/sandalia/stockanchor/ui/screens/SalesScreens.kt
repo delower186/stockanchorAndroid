@@ -58,6 +58,7 @@ import androidx.navigation.NavHostController
 import com.sandalia.stockanchor.data.local.SaleStatus
 import com.sandalia.stockanchor.domain.Perm
 import com.sandalia.stockanchor.ui.components.AppCard
+import com.sandalia.stockanchor.ui.components.BannerAd
 import com.sandalia.stockanchor.ui.components.EmptyState
 import com.sandalia.stockanchor.ui.components.KeyValue
 import com.sandalia.stockanchor.ui.components.LocalContainer
@@ -171,6 +172,7 @@ fun SalesScreen(nav: NavHostController) {
                             }
                         }
                     }
+                    item { BannerAd(Modifier.padding(top = 8.dp)) }
                 }
             }
         }

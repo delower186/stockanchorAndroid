@@ -59,6 +59,9 @@ class MainActivity : ComponentActivity() {
                 .launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
+        // Google's consent form (ads and analytics) where the law requires it; once per launch.
+        if (savedInstanceState == null) container.ads.gatherConsent(this)
+
         // Keep the cache fresh and the plan status current whenever the app comes to the foreground.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -79,6 +82,9 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             var showLapsed by remember { mutableStateOf(false) }
 
+            LaunchedEffect(Unit) {
+                container.removeAds.messages.collect { snackbar.showSnackbar(it) }
+            }
             LaunchedEffect(Unit) {
                 container.api.events.collect { event ->
                     val ended = when (event) {
