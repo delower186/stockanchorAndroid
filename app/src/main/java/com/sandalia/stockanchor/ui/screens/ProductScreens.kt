@@ -269,7 +269,7 @@ fun ProductEditScreen(productId: Long, onBack: () -> Unit) {
             DropdownField(str(R.string.warehouse), warehouses, warehouses.firstOrNull { it.id == warehouseId }, WarehouseEntity::name,
                 { warehouseId = it?.id }, Modifier.fillMaxWidth(), noneLabel = str(R.string.no_warehouse))
             if (session.premiumActive) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                DropdownField(str(R.string.supplier), suppliers, suppliers.firstOrNull { it.id == supplierId }, SupplierEntity::name,
+                DropdownField(str(R.string.preferred_supplier), suppliers, suppliers.firstOrNull { it.id == supplierId }, SupplierEntity::name,
                     { supplierId = it?.id }, Modifier.weight(1f), noneLabel = str(R.string.no_supplier))
                 if (session.can(Perm.SUPPLIERS_MANAGE)) TextButton(onClick = { newSupplier = "" }) { Text(str(R.string.new_label)) }
             }
@@ -395,6 +395,7 @@ fun ProductDetailScreen(productId: Long, nav: NavHostController) {
     val runner = rememberRunner()
     val openPaywall = LocalOpenPaywall.current
     var adjusting by remember { mutableStateOf<WarehouseEntity?>(null) }
+    val supplierHistory by remember(productId) { container.repo.supplierHistory(productId) }.collectAsStateWithLifecycle(emptyList())
 
     val p = product
     ScreenScaffold(
@@ -427,7 +428,7 @@ fun ProductDetailScreen(productId: Long, nav: NavHostController) {
                     KeyValue(str(R.string.cost_price), Fmt.money(session.currency, p.costPrice))
                     KeyValue(str(R.string.stock_value_cost), Fmt.money(session.currency, total * p.costPrice))
                     KeyValue(str(R.string.warehouse), warehouses.firstOrNull { it.id == p.warehouseId }?.name ?: "—")
-                    if (session.premiumActive) KeyValue(str(R.string.supplier), suppliers.firstOrNull { it.id == p.supplierId }?.name ?: "—")
+                    if (session.premiumActive) KeyValue(str(R.string.preferred_supplier), suppliers.firstOrNull { it.id == p.supplierId }?.name ?: "—")
                     KeyValue("SKU", p.sku ?: "—")
                     KeyValue(str(R.string.barcode), p.barcode ?: "—")
                     KeyValue(str(R.string.low_stock_alert_at), "${Fmt.qty(p.lowStockThreshold)} ${p.unit}")
@@ -442,6 +443,29 @@ fun ProductDetailScreen(productId: Long, nav: NavHostController) {
                     }
                     DetailAction(str(R.string.history), Icons.Filled.History, Modifier.weight(1f)) {
                         if (session.premiumActive) nav.navigate(Routes.movements(productId)) else openPaywall()
+                    }
+                }
+            }
+            // Everyone this product was bought from (Premium has suppliers): quantity, last cost and date per supplier
+            if (session.premiumActive && (supplierHistory.isNotEmpty() || p.supplierId != null)) {
+                item { SectionTitle(str(R.string.suppliers)) }
+                item {
+                    AppCard(Modifier.fillMaxWidth()) {
+                        val preferred = suppliers.firstOrNull { it.id == p.supplierId }
+                        if (preferred != null && supplierHistory.none { it.supplierId == preferred.id }) {
+                            Text(preferred.name + " · " + str(R.string.preferred), style = MaterialTheme.typography.titleSmall)
+                            Text(str(R.string.not_bought_from_supplier_yet), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (supplierHistory.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                        }
+                        supplierHistory.forEachIndexed { i, h ->
+                            Text(h.name + if (h.supplierId == p.supplierId) " · " + str(R.string.preferred) else "", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                str(R.string.supplier_history_x_x_x, "${Fmt.qty(h.quantity)} ${p.unit}", h.lastUnitCost?.let { Fmt.money(session.currency, it) } ?: "—",
+                                    h.lastDate?.let { Fmt.date(it) } ?: "—"),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (i < supplierHistory.lastIndex) HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                        }
                     }
                 }
             }

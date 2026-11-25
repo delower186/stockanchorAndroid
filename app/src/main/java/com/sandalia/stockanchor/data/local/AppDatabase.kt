@@ -11,9 +11,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         CategoryEntity::class, WarehouseEntity::class, SupplierEntity::class, ProductEntity::class, StockEntity::class,
         PurchaseEntity::class, PurchaseItemEntity::class, SaleEntity::class, SaleItemEntity::class,
-        TransferEntity::class, MovementEntity::class, ExpenseEntity::class,
+        TransferEntity::class, MovementEntity::class, ExpenseEntity::class, CustomerEntity::class, SalePaymentEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -32,7 +32,7 @@ abstract class AppDatabase : RoomDatabase() {
                         db.execSQL("INSERT INTO warehouses (name, location, isDefault) VALUES ('Main Warehouse', NULL, 1)")
                     }
                 })
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
 
         /** Adds products.warehouseId (FK -> warehouses). SQLite can't add a FK in place, so the table is rebuilt. */
@@ -101,6 +101,58 @@ abstract class AppDatabase : RoomDatabase() {
                         "`amount` REAL NOT NULL, `date` INTEGER NOT NULL, `note` TEXT, `userName` TEXT)"
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_expenses_date` ON `expenses` (`date`)")
+            }
+        }
+
+        /**
+         * Customers and sale payments, as on the server. Existing sales were all paid in full: each gets one payment
+         * ("Recorded before payment tracking") so paid always equals the sum of payments. Customers are created from
+         * past sales (same phone digits, or same name when there is no phone) and linked to them.
+         */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `customers` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, " +
+                        "`phone` TEXT, `email` TEXT, `address` TEXT, `note` TEXT)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_customers_phone` ON `customers` (`phone`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `sale_payments` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `saleId` INTEGER NOT NULL, " +
+                        "`method` TEXT NOT NULL, `amount` INTEGER NOT NULL, `paidAt` INTEGER NOT NULL, `reference` TEXT, `details` TEXT, " +
+                        "`note` TEXT, `userName` TEXT)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sale_payments_saleId` ON `sale_payments` (`saleId`)")
+                db.execSQL("ALTER TABLE `sales` ADD COLUMN `customerId` INTEGER")
+                db.execSQL("ALTER TABLE `sales` ADD COLUMN `amountPaid` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `sales` ADD COLUMN `amountDue` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `sales` ADD COLUMN `paymentStatus` TEXT NOT NULL DEFAULT 'paid'")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sales_customerId` ON `sales` (`customerId`)")
+
+                db.execSQL(
+                    """INSERT INTO sale_payments (saleId, method, amount, paidAt, details)
+                       SELECT id, 'other', CAST(ROUND(total * 100) AS INTEGER), date, '{"description":"Recorded before payment tracking"}'
+                       FROM sales WHERE total > 0"""
+                )
+                db.execSQL("UPDATE sales SET amountPaid = CAST(ROUND(total * 100) AS INTEGER), amountDue = 0, paymentStatus = 'paid'")
+
+                val customers = HashMap<String, Long>()
+                db.query("SELECT id, customerName, customerPhone FROM sales ORDER BY date DESC").use { c ->
+                    while (c.moveToNext()) {
+                        val saleId = c.getLong(0)
+                        val name = c.getString(1).orEmpty().trim()
+                        val phone = if (c.isNull(2)) "" else c.getString(2).trim()
+                        val digits = phone.filter { it.isDigit() }
+                        if (name.isEmpty() && digits.isEmpty()) continue
+                        val key = if (digits.isNotEmpty()) "p:$digits" else "n:" + name.lowercase()
+                        val customerId = customers.getOrPut(key) {
+                            db.insert("customers", android.database.sqlite.SQLiteDatabase.CONFLICT_NONE, android.content.ContentValues().apply {
+                                put("name", name.ifEmpty { phone })
+                                if (digits.isNotEmpty()) put("phone", phone) else putNull("phone")
+                            })
+                        }
+                        db.execSQL("UPDATE sales SET customerId = ? WHERE id = ?", arrayOf<Any>(customerId, saleId))
+                    }
+                }
             }
         }
     }

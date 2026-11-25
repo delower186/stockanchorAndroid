@@ -137,6 +137,9 @@ dependencies {
     // Subscriptions
     implementation("com.android.billingclient:billing-ktx:8.3.0")
 
+    // Unit tests for money, payment status and currency rules (./gradlew testDebugUnitTest)
+    testImplementation("junit:junit:4.13.2")
+
     // Barcode scanning (Google code scanner, no camera permission needed)
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 

@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.core.content.edit
 import com.sandalia.stockanchor.BuildConfig
 import com.sandalia.stockanchor.domain.Perm
+import com.sandalia.stockanchor.util.Currencies
+import com.sandalia.stockanchor.util.I18n
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,7 +22,11 @@ data class Session(
     val role: String = "owner",
     val permissions: Set<String> = Perm.ALL.toSet(),
     val companyName: String = "My Business",
+    /** Business currency code (BDT, USD…) and the symbol shown next to amounts. */
+    val currencyCode: String = "BDT",
     val currency: String = "৳",
+    /** [Currencies.SOURCE_AUTO] (follows the app language) or [Currencies.SOURCE_USER] (chosen on purpose). */
+    val currencySource: String = Currencies.SOURCE_AUTO,
     val plan: String? = null,
     val expiresAt: String? = null,
     val subscriptionStatus: String? = null,
@@ -43,6 +49,7 @@ data class Session(
  * the StateFlow drives Compose.
  */
 class SessionStore(context: Context) {
+    private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences("stock_anchor_session", Context.MODE_PRIVATE)
     private val _state = MutableStateFlow(read())
     val state: StateFlow<Session> = _state.asStateFlow()
@@ -80,13 +87,13 @@ class SessionStore(context: Context) {
 
     fun saveAuth(
         token: String?, name: String, email: String, role: String, permissions: List<String>,
-        company: String?, currency: String?,
+        company: String?, currency: String?, currencySource: String? = null,
     ) = update {
         if (token != null) putString(K_TOKEN, token)
         putString(K_USER, name); putString(K_EMAIL, email); putString(K_ROLE, role)
         putStringSet(K_PERMS, permissions.toSet())
         company?.let { putString(K_COMPANY, it) }
-        currency?.let { putString(K_CURRENCY, symbolFor(it)) }
+        currency?.let { putString(K_CURRENCY_CODE, it.uppercase()); putString(K_CURRENCY_SOURCE, currencySource ?: Currencies.SOURCE_USER) }
     }
 
     fun saveSubscription(isPremium: Boolean, status: String?, plan: String?, expiresAt: String?) = update {
@@ -95,7 +102,11 @@ class SessionStore(context: Context) {
 
     fun setMode(mode: AppMode) = update { putString(K_MODE, mode.name) }
     fun setLastSync(serverTime: String?) = update { putString(K_LAST_SYNC, serverTime) }
-    fun setCompany(name: String, currencySymbol: String) = update { putString(K_COMPANY, name); putString(K_CURRENCY, currencySymbol) }
+    fun setCompany(name: String, currencyCode: String, source: String = Currencies.SOURCE_USER) = update {
+        putString(K_COMPANY, name); putString(K_CURRENCY_CODE, currencyCode); putString(K_CURRENCY_SOURCE, source)
+    }
+
+    fun setCurrency(code: String, source: String) = update { putString(K_CURRENCY_CODE, code); putString(K_CURRENCY_SOURCE, source) }
     fun setLowStockAlerts(enabled: Boolean) = update { putBoolean(K_ALERTS, enabled) }
     fun setOnboarded() = update { putBoolean(K_ONBOARDED, true) }
 
@@ -113,6 +124,12 @@ class SessionStore(context: Context) {
 
     private fun read(): Session {
         val loggedIn = prefs.getString(K_TOKEN, null) != null
+        // Older versions stored only a symbol (always chosen by the user). With nothing stored, the app language decides.
+        val legacy = prefs.getString(K_CURRENCY, null)
+        val code = prefs.getString(K_CURRENCY_CODE, null)
+            ?: legacy?.let { Currencies.codeForLegacySymbol(it) ?: it }
+            ?: Currencies.defaultForLanguage(I18n.resolved(appContext))
+        val source = prefs.getString(K_CURRENCY_SOURCE, null) ?: if (legacy != null) Currencies.SOURCE_USER else Currencies.SOURCE_AUTO
         return Session(
             mode = runCatching { AppMode.valueOf(prefs.getString(K_MODE, AppMode.LOCAL.name)!!) }.getOrDefault(AppMode.LOCAL),
             isPremium = prefs.getBoolean(K_PREMIUM, false),
@@ -122,7 +139,9 @@ class SessionStore(context: Context) {
             role = prefs.getString(K_ROLE, "owner") ?: "owner",
             permissions = prefs.getStringSet(K_PERMS, null) ?: Perm.ALL.toSet(),
             companyName = prefs.getString(K_COMPANY, "My Business") ?: "My Business",
-            currency = prefs.getString(K_CURRENCY, "৳") ?: "৳",
+            currencyCode = code,
+            currency = Currencies.symbol(code),
+            currencySource = source,
             plan = prefs.getString(K_PLAN, null),
             expiresAt = prefs.getString(K_EXPIRES, null),
             subscriptionStatus = prefs.getString(K_SUB_STATUS, null),
@@ -140,7 +159,10 @@ class SessionStore(context: Context) {
         private const val K_ROLE = "role"
         private const val K_PERMS = "permissions"
         private const val K_COMPANY = "company"
+        /** Symbol saved by versions up to 1.0.9; read once, replaced by [K_CURRENCY_CODE]. */
         private const val K_CURRENCY = "currency"
+        private const val K_CURRENCY_CODE = "currency_code"
+        private const val K_CURRENCY_SOURCE = "currency_source"
         private const val K_PREMIUM = "premium"
         private const val K_SUB_STATUS = "sub_status"
         private const val K_PLAN = "plan"
@@ -154,18 +176,5 @@ class SessionStore(context: Context) {
         private const val K_BILLING_EMAIL = "billing_email"
         private const val K_SUBSCRIPTION_PRODUCT = "subscription_product_id"
         private const val K_ONBOARDED = "onboarded"
-
-        fun symbolFor(code: String): String = when (code.uppercase()) {
-            "BDT" -> "৳"; "USD" -> "$"; "EUR" -> "€"; "GBP" -> "£"; "INR" -> "₹"; "PKR" -> "Rs"
-            else -> code
-        }
-
-        const val SUPPORTED_SYMBOLS = "৳ $ € £ ₹ Rs"
-
-        /** The server's currency code for a typed symbol or code, or null when the server doesn't have it. */
-        fun codeFor(symbol: String): String? = when (symbol.trim().uppercase()) {
-            "৳", "BDT" -> "BDT"; "$", "USD" -> "USD"; "€", "EUR" -> "EUR"; "£", "GBP" -> "GBP"; "₹", "INR" -> "INR"; "RS", "₨", "PKR" -> "PKR"
-            else -> null
-        }
     }
 }

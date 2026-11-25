@@ -43,6 +43,33 @@ interface CatalogDao {
     fun suppliers(): Flow<List<SupplierEntity>>
 
     @Query("SELECT * FROM suppliers") suspend fun allSuppliers(): List<SupplierEntity>
+    @Query("SELECT * FROM suppliers WHERE id = :id") suspend fun supplier(id: Long): SupplierEntity?
+
+    /** Every supplier a product was bought from: how many purchases, how much, the last unit cost and date. */
+    @Query(
+        """SELECT su.id AS supplierId, su.name AS name, COUNT(DISTINCT pu.id) AS purchases, SUM(i.quantity) AS quantity,
+                  MAX(pu.date) AS lastDate,
+                  (SELECT i2.unitCost FROM purchase_items i2 JOIN purchases pu2 ON pu2.id = i2.purchaseId
+                    WHERE i2.productId = :productId AND pu2.supplierId = su.id ORDER BY pu2.date DESC, pu2.id DESC LIMIT 1) AS lastUnitCost
+           FROM purchase_items i JOIN purchases pu ON pu.id = i.purchaseId JOIN suppliers su ON su.id = pu.supplierId
+           WHERE i.productId = :productId GROUP BY su.id, su.name ORDER BY lastDate DESC"""
+    )
+    fun supplierHistory(productId: Long): Flow<List<ProductSupplierRow>>
+
+    // ---------- Customers ----------
+    @Query(
+        """SELECT * FROM customers WHERE (:query = '' OR name LIKE '%' || :query || '%' OR phone LIKE '%' || :query || '%')
+           ORDER BY name COLLATE NOCASE"""
+    )
+    fun customers(query: String): Flow<List<CustomerEntity>>
+
+    @Query("SELECT * FROM customers") suspend fun allCustomers(): List<CustomerEntity>
+    @Query("SELECT * FROM customers WHERE id = :id") suspend fun customer(id: Long): CustomerEntity?
+    @Query("SELECT * FROM customers WHERE phone = :phone LIMIT 1") suspend fun customerByPhone(phone: String): CustomerEntity?
+    @Upsert suspend fun upsertCustomer(c: CustomerEntity): Long
+    @Upsert suspend fun upsertCustomers(c: List<CustomerEntity>)
+    @Query("DELETE FROM customers WHERE id = :id") suspend fun deleteCustomer(id: Long)
+    @Query("DELETE FROM customers WHERE id IN (:ids)") suspend fun deleteCustomers(ids: List<Long>)
     @Upsert suspend fun upsertSupplier(s: SupplierEntity): Long
     @Upsert suspend fun upsertSuppliers(s: List<SupplierEntity>)
     @Query("DELETE FROM suppliers WHERE id = :id") suspend fun deleteSupplier(id: Long)
@@ -57,7 +84,9 @@ interface CatalogDao {
                     WHERE s3.productId = p.id AND s3.quantity > 0) AS stockLocations
            FROM products p LEFT JOIN categories c ON c.id = p.categoryId LEFT JOIN warehouses w ON w.id = p.warehouseId
            WHERE (:categoryId IS NULL OR p.categoryId = :categoryId)
-             AND (:supplierId IS NULL OR p.supplierId = :supplierId)
+             AND (:supplierId IS NULL OR p.supplierId = :supplierId
+                  OR EXISTS (SELECT 1 FROM purchase_items pi JOIN purchases pu ON pu.id = pi.purchaseId
+                             WHERE pi.productId = p.id AND pu.supplierId = :supplierId))
              AND (:warehouseId IS NULL OR p.warehouseId = :warehouseId
                   OR EXISTS (SELECT 1 FROM stocks s2 WHERE s2.productId = p.id AND s2.warehouseId = :warehouseId AND s2.quantity > 0))
              AND (:query = '' OR p.name LIKE '%' || :query || '%' OR p.sku LIKE '%' || :query || '%' OR p.barcode = :query)
@@ -133,9 +162,10 @@ interface TxDao {
                   (SELECT COUNT(*) FROM purchase_items i WHERE i.purchaseId = pu.id) AS itemCount
            FROM purchases pu LEFT JOIN suppliers su ON su.id = pu.supplierId
            LEFT JOIN warehouses w ON w.id = pu.warehouseId
+           WHERE (:supplierId IS NULL OR pu.supplierId = :supplierId)
            ORDER BY pu.date DESC LIMIT 200"""
     )
-    fun recentPurchases(): Flow<List<PurchaseRow>>
+    fun recentPurchases(supplierId: Long? = null): Flow<List<PurchaseRow>>
 
     // ---------- Sales ----------
     @Insert suspend fun insertSale(s: SaleEntity): Long
@@ -153,14 +183,29 @@ interface TxDao {
            WHERE (:query = '' OR customerName LIKE '%' || :query || '%' OR invoiceNo LIKE '%' || :query || '%'
                   OR customerPhone LIKE '%' || :query || '%')
              AND date BETWEEN :from AND :to
+             AND (:paymentStatus IS NULL OR (paymentStatus = :paymentStatus AND status = 'completed'))
            ORDER BY date DESC LIMIT :limit"""
     )
-    fun sales(query: String, from: Long, to: Long, limit: Int): Flow<List<SaleEntity>>
+    fun sales(query: String, from: Long, to: Long, limit: Int, paymentStatus: String? = null): Flow<List<SaleEntity>>
 
     @Query("SELECT * FROM sales WHERE id = :id") fun saleFlow(id: Long): Flow<SaleEntity?>
     @Query("SELECT * FROM sales WHERE id = :id") suspend fun sale(id: Long): SaleEntity?
     @Query("SELECT * FROM sale_items WHERE saleId = :saleId") fun saleItemsFlow(saleId: Long): Flow<List<SaleItemEntity>>
     @Query("SELECT * FROM sale_items WHERE saleId = :saleId") suspend fun saleItems(saleId: Long): List<SaleItemEntity>
+    @Query("UPDATE sales SET amountPaid = :paid, amountDue = :due, paymentStatus = :status WHERE id = :id")
+    suspend fun updateSalePayment(id: Long, paid: Long, due: Long, status: String)
+
+    // ---------- Sale payments ----------
+    @Query("SELECT * FROM sale_payments WHERE saleId = :saleId ORDER BY paidAt, id") fun paymentsFlow(saleId: Long): Flow<List<SalePaymentEntity>>
+    @Query("SELECT * FROM sale_payments WHERE saleId = :saleId ORDER BY paidAt, id") suspend fun payments(saleId: Long): List<SalePaymentEntity>
+    @Query("SELECT * FROM sale_payments WHERE id = :id") suspend fun payment(id: Long): SalePaymentEntity?
+    @Query("SELECT * FROM sale_payments") suspend fun allPayments(): List<SalePaymentEntity>
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM sale_payments WHERE saleId = :saleId") suspend fun paidMinor(saleId: Long): Long
+    @Insert suspend fun insertPayments(p: List<SalePaymentEntity>)
+    @Upsert suspend fun upsertPayment(p: SalePaymentEntity): Long
+    @Upsert suspend fun upsertPayments(p: List<SalePaymentEntity>)
+    @Query("DELETE FROM sale_payments WHERE id = :id") suspend fun deletePayment(id: Long)
+    @Query("DELETE FROM sale_payments WHERE saleId IN (:saleIds)") suspend fun deletePaymentsFor(saleIds: List<Long>)
 
     // ---------- Transfers ----------
     @Insert suspend fun insertTransfer(t: TransferEntity): Long
@@ -268,6 +313,8 @@ interface MaintenanceDao {
     @Query("DELETE FROM sale_items") suspend fun clearSaleItems()
     @Query("DELETE FROM transfers") suspend fun clearTransfers()
     @Query("DELETE FROM stock_movements") suspend fun clearMovements()
+    @Query("DELETE FROM customers") suspend fun clearCustomers()
+    @Query("DELETE FROM sale_payments") suspend fun clearPayments()
     @Query("DELETE FROM categories WHERE id IN (:ids)") suspend fun deleteCategories(ids: List<Long>)
     @Query("DELETE FROM warehouses WHERE id IN (:ids)") suspend fun deleteWarehouses(ids: List<Long>)
     @Query("DELETE FROM suppliers WHERE id IN (:ids)") suspend fun deleteSuppliers(ids: List<Long>)

@@ -72,6 +72,19 @@ import com.sandalia.stockanchor.ui.theme.Navy
 import com.sandalia.stockanchor.ui.theme.Teal
 import com.sandalia.stockanchor.util.Dates
 import com.sandalia.stockanchor.util.Fmt
+import com.sandalia.stockanchor.util.Money
+import com.sandalia.stockanchor.util.PaymentStatus
+import com.sandalia.stockanchor.data.local.SalePaymentEntity
+import com.sandalia.stockanchor.domain.PaymentDraft
+import com.sandalia.stockanchor.domain.summary
+import com.sandalia.stockanchor.domain.toDraft
+import com.sandalia.stockanchor.ui.components.ConfirmDialog
+import com.sandalia.stockanchor.ui.components.PaymentDialog
+import com.sandalia.stockanchor.ui.components.PaymentStatusChip
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.IconButton
 import com.sandalia.stockanchor.util.InvoicePdf
 import com.sandalia.stockanchor.util.ShareIntents
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +105,7 @@ fun SalesScreen(nav: NavHostController) {
     val premium = session.premiumActive
     var query by rememberSaveable { mutableStateOf("") }
     var range by rememberSaveable { mutableStateOf(SaleRange.MONTH) }
+    var paymentFilter by rememberSaveable { mutableStateOf<String?>(null) }
 
     // Basic: the last 30 days, no filters. Premium: full sales management.
     val (from, to) = if (!premium) Dates.startOfDay(LocalDate.now().minusDays(30)) to Long.MAX_VALUE else when (range) {
@@ -102,7 +116,8 @@ fun SalesScreen(nav: NavHostController) {
         SaleRange.ALL -> 0L to Long.MAX_VALUE
     }
     val q = if (premium) query else ""
-    val sales by remember(q, from, to) { container.repo.sales(q, from, to, if (premium) 1000 else 100) }.collectAsStateWithLifecycle(emptyList())
+    val sales by remember(q, from, to, paymentFilter) { container.repo.sales(q, from, to, if (premium) 1000 else 100, paymentFilter) }
+        .collectAsStateWithLifecycle(emptyList())
     val completed = sales.filter { it.status == SaleStatus.COMPLETED }
 
     ScreenScaffold(str(R.string.sales), subtitle = str(R.string.x_sales_x, completed.size, Fmt.money(session.currency, completed.sumOf { it.total }))) { pad ->
@@ -124,6 +139,13 @@ fun SalesScreen(nav: NavHostController) {
                 }
                 Spacer(Modifier.height(8.dp))
             }
+            // Paid / partly paid / due: who still owes money
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(null to R.string.any_payment, PaymentStatus.PAID to R.string.pay_status_paid, PaymentStatus.PARTIAL to R.string.pay_status_partial,
+                    PaymentStatus.DUE to R.string.pay_status_due).forEach { (value, label) ->
+                    FilterChip(paymentFilter == value, onClick = { paymentFilter = value }, label = { Text(str(label)) })
+                }
+            }
             if (sales.isEmpty()) {
                 EmptyState(Icons.Filled.PointOfSale, str(R.string.no_sales), str(R.string.completed_sales_and_their_invoices_appear), action = {
                     if (session.can(Perm.SALES_CREATE)) Button(onClick = { nav.navigate(Routes.SELL) }) { Text(str(R.string.new_sale)) }
@@ -135,16 +157,16 @@ fun SalesScreen(nav: NavHostController) {
                         AppCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(Routes.invoice(s.id)) }) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(s.customerName, style = MaterialTheme.typography.titleSmall)
+                                    Text(s.customerName.ifBlank { str(R.string.walk_in_customer) }, style = MaterialTheme.typography.titleSmall)
                                     Text("${s.invoiceNo} · ${Fmt.dateTime(s.date)}", style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(Fmt.money(session.currency, s.total), fontWeight = FontWeight.Bold,
                                         textDecoration = if (cancelled) TextDecoration.LineThrough else null)
-                                    if (cancelled) Text(str(R.string.cancelled), color = Coral, style = MaterialTheme.typography.labelSmall)
-                                    else Text("+" + Fmt.money(session.currency, s.total - s.totalCost), color = MaterialTheme.colorScheme.secondary,
-                                        style = MaterialTheme.typography.labelSmall)
+                                    PaymentStatusChip(s)
+                                    if (!cancelled && s.amountDue > 0) Text(str(R.string.due_x, Fmt.money(session.currency, Money.fromMinor(s.amountDue))),
+                                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }
@@ -168,6 +190,12 @@ fun InvoiceScreen(saleId: Long, onBack: () -> Unit) {
     val runner = rememberRunner()
     val openPaywall = LocalOpenPaywall.current
     var cancelling by remember { mutableStateOf(false) }
+    val payments by remember(saleId) { container.repo.payments(saleId) }.collectAsStateWithLifecycle(emptyList())
+    var addingPayment by remember { mutableStateOf(false) }
+    var editingPayment by remember { mutableStateOf<SalePaymentEntity?>(null) }
+    var removingPayment by remember { mutableStateOf<SalePaymentEntity?>(null) }
+    // Cloud payments need sales.manage (checked by the server too); a Basic install's owner can always.
+    val canManagePayments = session.can(Perm.SALES_MANAGE) && (!session.isCloud || session.premiumActive)
 
     val s = sale
     ScreenScaffold(str(R.string.invoice), subtitle = s?.invoiceNo, onBack = onBack, busy = runner.busy) { pad ->
@@ -191,7 +219,7 @@ fun InvoiceScreen(saleId: Long, onBack: () -> Unit) {
                             Row {
                                 Column(Modifier.weight(1f)) {
                                     Text(str(R.string.billed_to), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(s.customerName, style = MaterialTheme.typography.titleMedium)
+                                    Text(s.customerName.ifBlank { str(R.string.walk_in_customer) }, style = MaterialTheme.typography.titleMedium)
                                     s.customerPhone?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
@@ -201,13 +229,7 @@ fun InvoiceScreen(saleId: Long, onBack: () -> Unit) {
                                 }
                             }
                             Spacer(Modifier.height(10.dp))
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = (if (cancelled) Coral else Teal).copy(alpha = 0.14f),
-                            ) {
-                                Text(if (cancelled) str(R.string.label_cancelled) else str(R.string.label_paid), Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                                    color = if (cancelled) Coral else Teal, style = MaterialTheme.typography.labelSmall)
-                            }
+                            PaymentStatusChip(s)
                             Spacer(Modifier.height(16.dp))
                             items.forEach { i ->
                                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
@@ -224,6 +246,9 @@ fun InvoiceScreen(saleId: Long, onBack: () -> Unit) {
                             KeyValue(str(R.string.subtotal), Fmt.money(session.currency, s.subtotal))
                             if (s.discount > 0) KeyValue(str(R.string.discount), "-" + Fmt.money(session.currency, s.discount))
                             KeyValue(str(R.string.total), Fmt.money(session.currency, s.total), strong = true)
+                            KeyValue(str(R.string.paid), Fmt.money(session.currency, Money.fromMinor(s.amountPaid)))
+                            if (!cancelled) KeyValue(str(R.string.due), Fmt.money(session.currency, Money.fromMinor(s.amountDue)), strong = s.amountDue > 0,
+                                valueColor = if (s.amountDue > 0) MaterialTheme.colorScheme.error else null)
                             if (session.can(Perm.REPORTS_VIEW)) KeyValue(str(R.string.profit), Fmt.money(session.currency, s.total - s.totalCost),
                                 valueColor = MaterialTheme.colorScheme.secondary)
                             warehouses.firstOrNull { it.id == s.warehouseId }?.let { KeyValue(str(R.string.warehouse), it.name) }
@@ -233,9 +258,35 @@ fun InvoiceScreen(saleId: Long, onBack: () -> Unit) {
                 }
             }
             item {
+                AppCard(Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(str(R.string.payments), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        if (!cancelled && canManagePayments && s.amountDue > 0) TextButton(onClick = { addingPayment = true }) {
+                            Icon(Icons.Filled.Add, null); Spacer(Modifier.width(4.dp)); Text(str(R.string.record_payment))
+                        }
+                    }
+                    if (payments.isEmpty()) Text(str(R.string.no_payments_yet), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    payments.forEach { p ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(p.summary(), style = MaterialTheme.typography.bodyMedium)
+                                Text(listOfNotNull(Fmt.dateTime(p.paidAt), p.userName, p.note).joinToString(" · "),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(Fmt.money(session.currency, Money.fromMinor(p.amount)), fontWeight = FontWeight.SemiBold)
+                            if (!cancelled && canManagePayments) {
+                                IconButton(onClick = { editingPayment = p }) { Icon(Icons.Filled.Edit, str(R.string.edit)) }
+                                IconButton(onClick = { removingPayment = p }) { Icon(Icons.Filled.Delete, str(R.string.remove), tint = MaterialTheme.colorScheme.error) }
+                            }
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                }
+            }
+            item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
-                        val text = InvoicePdf.asText(s, items, session.companyName, session.currency)
+                        val text = InvoicePdf.asText(s, items, session.companyName, session.currency, payments)
                         if (!ShareIntents.shareText(context, text, str(R.string.invoice_x, s.invoiceNo))) runner.toast(str(R.string.no_app_available_to_share_with))
                     }, modifier = Modifier.weight(1f).height(48.dp)) {
                         Icon(Icons.Filled.Share, null); Spacer(Modifier.width(6.dp)); Text(str(R.string.share))
@@ -244,7 +295,7 @@ fun InvoiceScreen(saleId: Long, onBack: () -> Unit) {
                         if (!session.premiumActive) openPaywall() else runner.run {
                             val file = withContext(Dispatchers.IO) {
                                 InvoicePdf.create(context, s, items, session.companyName, session.currency,
-                                    warehouses.firstOrNull { it.id == s.warehouseId }?.name)
+                                    warehouses.firstOrNull { it.id == s.warehouseId }?.name, payments)
                             }
                             // Open in a PDF viewer; fall back to sending it when no viewer is installed.
                             if (!InvoicePdf.open(context, file) && !InvoicePdf.share(context, file, str(R.string.invoice_x, s.invoiceNo))) {
@@ -264,6 +315,24 @@ fun InvoiceScreen(saleId: Long, onBack: () -> Unit) {
                 }
             }
         }
+    }
+
+    val current = sale
+    if (addingPayment && current != null) PaymentDialog(
+        str(R.string.record_payment), PaymentDraft(amountText = Money.plain(current.amountDue)), current.amountDue, session.currency, runner.busy,
+        onSave = { d -> runner.run(str(R.string.payment_recorded), onDone = { addingPayment = false }) { container.repo.addPayment(saleId, d) } },
+        onDismiss = { addingPayment = false },
+    )
+    editingPayment?.let { p ->
+        if (current != null) PaymentDialog(
+            str(R.string.edit_payment), p.toDraft(), current.amountDue + p.amount, session.currency, runner.busy,
+            onSave = { d -> runner.run(str(R.string.payment_updated), onDone = { editingPayment = null }) { container.repo.updatePayment(p, d) } },
+            onDismiss = { editingPayment = null },
+        )
+    }
+    removingPayment?.let { p ->
+        ConfirmDialog(str(R.string.remove_payment), str(R.string.remove_payment_message), confirmLabel = str(R.string.remove),
+            onConfirm = { runner.run(str(R.string.payment_removed)) { container.repo.deletePayment(p) } }, onDismiss = { removingPayment = null })
     }
 
     if (cancelling) {

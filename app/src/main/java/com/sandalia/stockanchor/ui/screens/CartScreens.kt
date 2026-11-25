@@ -47,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,7 +61,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
+import com.sandalia.stockanchor.data.local.CustomerEntity
 import com.sandalia.stockanchor.data.local.ProductWithStock
+import com.sandalia.stockanchor.domain.PaymentDraft
+import com.sandalia.stockanchor.ui.components.CustomerPicker
+import com.sandalia.stockanchor.ui.components.PaymentFields
+import com.sandalia.stockanchor.util.Money
+import com.sandalia.stockanchor.util.PaymentStatus
+import androidx.compose.material3.Switch
 import com.sandalia.stockanchor.data.repo.CartLine
 import com.sandalia.stockanchor.domain.Perm
 import com.sandalia.stockanchor.ui.components.AppCard
@@ -86,8 +94,12 @@ import kotlinx.coroutines.launch
 class CartViewModel : ViewModel() {
     val lines = mutableStateListOf<CartLine>()
     var warehouseId by mutableStateOf<Long?>(null)
-    var customer by mutableStateOf("")
-    var phone by mutableStateOf("")
+    /** Null = walk-in sale. */
+    var customer by mutableStateOf<CustomerEntity?>(null)
+    /** Payment received now; off = the whole amount stays due. The amount follows the total until it is edited. */
+    var payNow by mutableStateOf(true)
+    var payment by mutableStateOf(PaymentDraft())
+    var paymentAmountEdited by mutableStateOf(false)
     var discount by mutableStateOf("")
     var note by mutableStateOf("")
     var supplierId by mutableStateOf<Long?>(null)
@@ -103,7 +115,8 @@ class CartViewModel : ViewModel() {
     fun setAmount(index: Int, a: Double) { lines[index] = lines[index].copy(unitAmount = a) }
 
     fun reset() {
-        lines.clear(); customer = ""; phone = ""; discount = ""; note = ""; supplierId = null
+        lines.clear(); customer = null; discount = ""; note = ""; supplierId = null
+        payNow = true; payment = PaymentDraft(); paymentAmountEdited = false
     }
 }
 
@@ -136,6 +149,12 @@ fun SellScreen(onDone: (Long) -> Unit, nav: NavHostController) {
     val discount = (vm.discount.toDoubleOrNull() ?: 0.0).coerceIn(0.0, subtotal)
     val total = subtotal - discount
     val discountError = Validate.money(vm.discount) ?: str(R.string.discount_cant_exceed_subtotal).takeIf { (vm.discount.toDoubleOrNull() ?: 0.0) > subtotal }
+    val totalMinor = Money.toMinor(total)
+    // Full payment by default: the amount follows the total until the person types their own.
+    LaunchedEffect(totalMinor, vm.paymentAmountEdited) {
+        if (!vm.paymentAmountEdited) vm.payment = vm.payment.copy(amountText = Money.plain(totalMinor))
+    }
+    val paymentProblem = if (vm.payNow) vm.payment.problem(totalMinor) else null
     val linesValid = vm.lines.all { line ->
         line.quantity > 0 && line.quantity <= FieldLimit.QUANTITY_MAX && line.unitAmount >= 0 && line.unitAmount <= FieldLimit.MONEY_MAX &&
             line.quantity <= (availableHere(line) ?: line.quantity)
@@ -155,13 +174,14 @@ fun SellScreen(onDone: (Long) -> Unit, nav: NavHostController) {
                         onClick = {
                             val wh = vm.warehouseId ?: return@Button
                             runner.run(str(R.string.sale_completed)) {
-                                val id = container.repo.sale(vm.customer, vm.phone, wh, discount, vm.note, vm.lines.toList())
+                                val id = container.repo.sale(vm.customer?.id, wh, discount, vm.note, vm.lines.toList(),
+                                    if (vm.payNow) listOf(vm.payment) else emptyList())
                                 vm.reset()
                                 com.sandalia.stockanchor.work.LowStockNotifier.check(context)
                                 onDone(id)
                             }
                         },
-                        enabled = !runner.busy && Validate.name(vm.customer) == null && Validate.phone(vm.phone) == null && discountError == null &&
+                        enabled = !runner.busy && paymentProblem == null && discountError == null &&
                             vm.warehouseId != null && linesValid && session.can(Perm.SALES_CREATE),
                         modifier = Modifier.height(52.dp),
                     ) { Text(str(R.string.complete_sale)) }
@@ -176,13 +196,10 @@ fun SellScreen(onDone: (Long) -> Unit, nav: NavHostController) {
         ) {
             item {
                 AppCard(Modifier.fillMaxWidth()) {
-                    FormField(vm.customer, { vm.customer = it }, str(R.string.customer_name), Modifier.fillMaxWidth(), singleLine = true, maxLength = FieldLimit.NAME, error = Validate.name(vm.customer))
+                    CustomerPicker(vm.customer, { vm.customer = it }, canAdd = session.can(Perm.SALES_CREATE))
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PhoneField(vm.phone, { vm.phone = it }, Modifier.weight(1f))
-                        DropdownField(str(R.string.sell_from), warehouses, warehouses.firstOrNull { it.id == vm.warehouseId }, { it.name },
-                            { it?.let { w -> vm.warehouseId = w.id } }, Modifier.weight(1f))
-                    }
+                    DropdownField(str(R.string.sell_from), warehouses, warehouses.firstOrNull { it.id == vm.warehouseId }, { it.name },
+                        { it?.let { w -> vm.warehouseId = w.id } }, Modifier.fillMaxWidth())
                 }
             }
             item {
@@ -237,6 +254,27 @@ fun SellScreen(onDone: (Long) -> Unit, nav: NavHostController) {
                     val profit = total - vm.lines.sumOf { it.quantity * it.unitCost }
                     KeyValue(str(R.string.estimated_profit), Fmt.money(session.currency, profit),
                         valueColor = if (profit >= 0) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error)
+                }
+            }
+            if (vm.lines.isNotEmpty()) item {
+                AppCard(Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(str(R.string.payment_received_now), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        Switch(vm.payNow, { vm.payNow = it })
+                    }
+                    if (vm.payNow) {
+                        Spacer(Modifier.height(8.dp))
+                        PaymentFields(vm.payment, { p -> if (p.amountText != vm.payment.amountText) vm.paymentAmountEdited = true; vm.payment = p },
+                            session.currency, totalMinor)
+                        paymentProblem?.takeIf { it != R.string.pay_error_amount && it != R.string.pay_error_too_much }?.let {
+                            Text(str(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    val paidMinor = if (vm.payNow) (vm.payment.amountMinor ?: 0).coerceAtMost(totalMinor) else 0
+                    KeyValue(str(R.string.paid), Fmt.money(session.currency, Money.fromMinor(paidMinor)))
+                    KeyValue(str(R.string.due), Fmt.money(session.currency, Money.fromMinor(PaymentStatus.due(totalMinor, paidMinor))), strong = true,
+                        valueColor = if (paidMinor < totalMinor) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary)
                 }
             }
         }
@@ -386,7 +424,9 @@ fun PurchaseScreen(onBack: () -> Unit) {
 fun PurchasesScreen(nav: NavHostController) {
     val container = LocalContainer.current
     val session by container.session.state.collectAsStateWithLifecycle()
-    val purchases by container.repo.recentPurchases().collectAsStateWithLifecycle(emptyList())
+    val suppliers by container.repo.suppliers().collectAsStateWithLifecycle(emptyList())
+    var supplierFilter by rememberSaveable { mutableStateOf<Long?>(null) }
+    val purchases by remember(supplierFilter) { container.repo.recentPurchases(supplierFilter) }.collectAsStateWithLifecycle(emptyList())
 
     ScreenScaffold(
         str(R.string.purchases), onBack = { nav.popBackStack() },
@@ -395,11 +435,17 @@ fun PurchasesScreen(nav: NavHostController) {
                 icon = { Icon(Icons.Filled.Add, null) }, text = { Text(str(R.string.add_stock)) })
         },
     ) { pad ->
-        if (purchases.isEmpty()) {
+        if (purchases.isEmpty() && supplierFilter == null) {
             EmptyState(Icons.Filled.LocalShipping, str(R.string.no_purchases_yet), str(R.string.every_time_you_add_stock_it), Modifier.padding(pad))
             return@ScreenScaffold
         }
         LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Each purchase keeps its own supplier, so the same product can come from several suppliers.
+            if (session.premiumActive && suppliers.isNotEmpty()) item {
+                DropdownField(str(R.string.supplier), suppliers, suppliers.firstOrNull { it.id == supplierFilter }, { it.name },
+                    { supplierFilter = it?.id }, Modifier.fillMaxWidth(), noneLabel = str(R.string.all_suppliers))
+            }
+            if (purchases.isEmpty()) item { Text(str(R.string.no_purchases_from_supplier), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(purchases, key = { it.id }) { p ->
                 AppCard(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

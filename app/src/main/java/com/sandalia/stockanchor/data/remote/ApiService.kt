@@ -55,6 +55,12 @@ interface ApiService {
     @POST("purchases") suspend fun createPurchase(@Body body: PurchaseRequest): JsonElement
     @POST("sales") suspend fun createSale(@Body body: SaleRequest): SaleDto
     @POST("sales/{id}/cancel") suspend fun cancelSale(@Path("id") id: Long, @Body body: CancelRequest): JsonElement
+    @POST("sales/{id}/payments") suspend fun addPayment(@Path("id") id: Long, @Body body: PaymentRequest): SaleDto
+    @PUT("payments/{id}") suspend fun updatePayment(@Path("id") id: Long, @Body body: PaymentRequest): SaleDto
+    @DELETE("payments/{id}") suspend fun deletePayment(@Path("id") id: Long): SaleDto
+    @POST("customers") suspend fun createCustomer(@Body body: CustomerRequest): CustomerDto
+    @PUT("customers/{id}") suspend fun updateCustomer(@Path("id") id: Long, @Body body: CustomerRequest): CustomerDto
+    @DELETE("customers/{id}") suspend fun deleteCustomer(@Path("id") id: Long): JsonElement
     @POST("transfers") suspend fun createTransfer(@Body body: TransferRequest): JsonElement
     @POST("stocks/adjust") suspend fun adjustStock(@Body body: AdjustRequest): JsonElement
     @POST("import/stock") suspend fun importStock(@Body body: ImportRowsRequest): ImportResult

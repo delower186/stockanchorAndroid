@@ -126,6 +126,8 @@ import com.sandalia.stockanchor.ui.theme.TealLight
 import com.sandalia.stockanchor.util.Dates
 import com.sandalia.stockanchor.util.Fmt
 import com.sandalia.stockanchor.util.I18n
+import kotlinx.coroutines.launch
+import com.sandalia.stockanchor.util.Currencies
 import com.sandalia.stockanchor.util.rememberGoogleAccountPicker
 import kotlinx.coroutines.delay
 
@@ -494,7 +496,9 @@ fun AccountScreen(mode: String, nav: NavHostController) {
     var tab by rememberSaveable { mutableStateOf(if (paid) 0 else 1) }
     var name by rememberSaveable { mutableStateOf("") }
     var company by rememberSaveable { mutableStateOf(container.session.current.companyName.takeIf { it != "My Business" }.orEmpty()) }
-    var currency by rememberSaveable { mutableStateOf("BDT") }
+    // Default from the app language; picking another one makes it the user's choice.
+    val languageCurrency = remember { Currencies.defaultForLanguage(I18n.resolved(container.app)) }
+    var currency by rememberSaveable { mutableStateOf(languageCurrency) }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var notPremium by remember { mutableStateOf(false) }
@@ -575,7 +579,7 @@ fun AccountScreen(mode: String, nav: NavHostController) {
             if (tab == 0) {
                 FormField(name, { name = it }, str(R.string.your_name), Modifier.fillMaxWidth(), singleLine = true, maxLength = FieldLimit.NAME, error = Validate.name(name))
                 FormField(company, { company = it }, str(R.string.business_name), Modifier.fillMaxWidth(), singleLine = true, maxLength = FieldLimit.COMPANY, counter = true, error = Validate.name(company, FieldLimit.COMPANY))
-                DropdownField(str(R.string.currency), listOf("BDT", "USD", "EUR", "GBP", "INR", "PKR"), currency, { it }, { if (it != null) currency = it }, Modifier.fillMaxWidth())
+                DropdownField(str(R.string.currency), Currencies.CODES, currency, { Currencies.label(it) }, { if (it != null) currency = it }, Modifier.fillMaxWidth())
             }
             if (tab == 0 && accountEmail.isNotBlank()) {
                 OutlinedTextField(
@@ -628,7 +632,8 @@ fun AccountScreen(mode: String, nav: NavHostController) {
             onSubmit = { code ->
                 runner.run {
                     try {
-                        container.account.register(name, address, password, company, currency, code)
+                        container.account.register(name, address, password, company, currency, code,
+                            if (currency == languageCurrency) Currencies.SOURCE_AUTO else Currencies.SOURCE_USER)
                         codeSentTo = null
                     } catch (e: ApiException) {
                         if (e.code == "premium_required") purchaseNoLongerActive() else codeError = e.message
@@ -826,7 +831,7 @@ fun SettingsScreen(nav: NavHostController) {
     val session by container.session.state.collectAsStateWithLifecycle()
     val runner = rememberRunner()
     var company by rememberSaveable { mutableStateOf(session.companyName) }
-    var currency by rememberSaveable { mutableStateOf(session.currency) }
+    var currency by rememberSaveable { mutableStateOf(session.currencyCode) }
     var server by rememberSaveable { mutableStateOf(container.session.baseUrl()) }
 
     ScreenScaffold(str(R.string.settings), onBack = { nav.popBackStack() }, busy = runner.busy) { pad ->
@@ -835,19 +840,24 @@ fun SettingsScreen(nav: NavHostController) {
             AppCard(Modifier.fillMaxWidth()) {
                 FormField(company, { company = it }, str(R.string.business_name_on_invoices), Modifier.fillMaxWidth(), singleLine = true, maxLength = FieldLimit.COMPANY, counter = true, error = Validate.name(company, FieldLimit.COMPANY))
                 Spacer(Modifier.height(8.dp))
-                // The cloud stores a currency code, so there only the symbols it knows can be kept.
-                val currencyError = Validate.required(currency)
-                    ?: str(R.string.use_a_supported_currency_x, SessionStore.SUPPORTED_SYMBOLS).takeIf { session.isCloud && SessionStore.codeFor(currency) == null }
-                FormField(currency, { currency = it }, str(R.string.currency_symbol), Modifier.fillMaxWidth(), singleLine = true, maxLength = FieldLimit.CURRENCY_SYMBOL, error = currencyError)
+                // A custom symbol from an older version stays selectable until another currency is chosen.
+                val codes = if (currency in Currencies.CODES) Currencies.CODES else listOf(currency) + Currencies.CODES
+                DropdownField(str(R.string.currency), codes, currency, { Currencies.label(it) }, { if (it != null) currency = it }, Modifier.fillMaxWidth())
+                Text(
+                    if (session.currencySource == Currencies.SOURCE_AUTO) str(R.string.currency_auto_hint) else str(R.string.currency_user_hint),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
+                )
+                val currencyError = str(R.string.use_a_listed_currency).takeIf { session.isCloud && currency !in Currencies.CODES }
+                currencyError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 Spacer(Modifier.height(8.dp))
                 val canEdit = !session.isCloud || session.can(Perm.TEAM_MANAGE)
                 Button(
                     enabled = canEdit && !runner.busy && Validate.name(company, FieldLimit.COMPANY) == null && currencyError == null,
                     onClick = {
                         runner.run(str(R.string.saved)) {
-                            container.account.saveCompany(company.trim(), currency.trim())
+                            container.account.saveCompany(company.trim(), currency)
                             company = container.session.current.companyName
-                            currency = container.session.current.currency
+                            currency = container.session.current.currencyCode
                         }
                     },
                 ) { Text(str(R.string.save)) }
@@ -860,7 +870,14 @@ fun SettingsScreen(nav: NavHostController) {
                 DropdownField(
                     str(R.string.language), I18n.LANGUAGES.map { it.first }, currentLanguage,
                     { tag -> I18n.LANGUAGES.first { it.first == tag }.second ?: str(R.string.language_auto_x, I18n.nameOf(I18n.automatic(activity))) },
-                    { tag -> if (tag != null && tag != currentLanguage) I18n.setLanguage(activity, tag) },
+                    { tag ->
+                        if (tag != null && tag != currentLanguage) {
+                            // An automatic currency follows the new language; a currency the user picked is kept.
+                            val newLanguage = tag.ifBlank { I18n.automatic(activity) }
+                            container.appScope.launch { container.account.languageChanged(newLanguage) }
+                            I18n.setLanguage(activity, tag)
+                        }
+                    },
                     Modifier.fillMaxWidth(),
                 )
                 Text(str(R.string.language_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

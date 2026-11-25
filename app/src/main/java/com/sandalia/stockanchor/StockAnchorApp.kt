@@ -16,7 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /** Manual dependency container — small enough that a DI framework would only add build time. */
-class AppContainer(app: Application) {
+class AppContainer(val app: Application) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val session = SessionStore(app)
     val db = AppDatabase.build(app)

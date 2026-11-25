@@ -11,6 +11,8 @@ import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import androidx.core.content.FileProvider
 import com.sandalia.stockanchor.data.local.SaleEntity
+import com.sandalia.stockanchor.data.local.SalePaymentEntity
+import com.sandalia.stockanchor.domain.summary
 import com.sandalia.stockanchor.data.local.SaleItemEntity
 import com.sandalia.stockanchor.data.local.SaleStatus
 import java.io.File
@@ -28,11 +30,12 @@ object InvoicePdf {
 
     fun create(
         context: Context, sale: SaleEntity, items: List<SaleItemEntity>, company: String, currency: String, warehouse: String?,
+        payments: List<SalePaymentEntity> = emptyList(),
     ): File {
         val doc = PdfDocument()
         val rowH = 24f
-        val perFirstPage = 20
-        val perPage = 28
+        val perFirstPage = 18   // leaves room for Paid / Due under the total
+        val perPage = 26
         val pages = if (items.size <= perFirstPage) 1 else 1 + ((items.size - perFirstPage + perPage - 1) / perPage)
 
         var index = 0
@@ -61,7 +64,7 @@ object InvoicePdf {
             }
             index += slice.size
 
-            if (pageNo == pages) totals(c, y + 6, sale, currency)
+            if (pageNo == pages) totals(c, y + 6, sale, currency, payments)
             footer(c, pageNo, pages)
             doc.finishPage(page)
         }
@@ -109,11 +112,16 @@ object InvoicePdf {
         c.drawText(str(R.string.label_date), 330f, y, paint(9f, muted, bold = true))
         c.drawText(str(R.string.label_status), W - M, y, paint(9f, muted, bold = true, align = Paint.Align.RIGHT))
         y += 18
-        c.drawText(sale.customerName, M, y, paint(13f, navy, bold = true))
+        c.drawText(sale.customerName.ifBlank { str(R.string.walk_in_customer) }, M, y, paint(13f, navy, bold = true))
         c.drawText(Fmt.dateTime(sale.date), 330f, y, paint(11f, navy))
         val cancelled = sale.status == SaleStatus.CANCELLED
-        c.drawText(if (cancelled) str(R.string.label_cancelled) else str(R.string.label_paid), W - M, y,
-            paint(11f, if (cancelled) Color.parseColor("#C62828") else teal, bold = true, align = Paint.Align.RIGHT))
+        val (label, settled) = when {
+            cancelled -> str(R.string.label_cancelled) to false
+            sale.paymentStatus == PaymentStatus.DUE -> str(R.string.label_due) to false
+            sale.paymentStatus == PaymentStatus.PARTIAL -> str(R.string.label_partly_paid) to false
+            else -> str(R.string.label_paid) to true
+        }
+        c.drawText(label, W - M, y, paint(11f, if (settled) teal else Color.parseColor("#C62828"), bold = true, align = Paint.Align.RIGHT))
         sale.customerPhone?.let { y += 16; c.drawText(it, M, y, paint(11f, muted)) }
         return y + 34
     }
@@ -128,7 +136,18 @@ object InvoicePdf {
         return top + 48
     }
 
-    private fun totals(c: Canvas, top: Float, sale: SaleEntity, currency: String) {
+    private fun totals(c: Canvas, top: Float, sale: SaleEntity, currency: String, payments: List<SalePaymentEntity>) {
+        // Payment history on the left, beside the totals (method, transaction ID, date and amount)
+        var py = top + 22
+        if (payments.isNotEmpty()) {
+            c.drawText(str(R.string.payments).uppercase(), M, py, paint(9f, muted, bold = true)); py += 16
+            payments.take(4).forEach { p ->
+                c.drawText(ellipsize(Fmt.date(p.paidAt) + " · " + p.summary(), 40), M, py, paint(9.5f, navy))
+                c.drawText(Fmt.money(currency, Money.fromMinor(p.amount)), 280f, py, paint(9.5f, navy, bold = true, align = Paint.Align.RIGHT))
+                py += 15
+            }
+            if (payments.size > 4) c.drawText(str(R.string.and_x_more, payments.size - 4), M, py, paint(9f, muted))
+        }
         var y = top
         c.drawLine(300f, y, W - M, y, stroke(line)); y += 22
         fun row(label: String, value: String, big: Boolean = false) {
@@ -141,7 +160,10 @@ object InvoicePdf {
         c.drawRoundRect(RectF(310f, y - 4, W - M, y + 30), 6f, 6f, fill(navy))
         c.drawText(str(R.string.label_total), 322f, y + 18, paint(12f, Color.WHITE, bold = true))
         c.drawText(Fmt.money(currency, sale.total), W - M - 10, y + 19, paint(15f, Color.WHITE, bold = true, align = Paint.Align.RIGHT))
-        y += 56
+        y += 50
+        row(str(R.string.paid), Fmt.money(currency, Money.fromMinor(sale.amountPaid)))
+        if (sale.status != SaleStatus.CANCELLED) row(str(R.string.due), Fmt.money(currency, Money.fromMinor(sale.amountDue)), big = sale.amountDue > 0)
+        y += 6
         sale.note?.let { c.drawText(str(R.string.note_x, ellipsize(it, 90)), M, y, paint(10f, muted)) }
     }
 
@@ -161,15 +183,18 @@ object InvoicePdf {
     private fun ellipsize(s: String, max: Int) = if (s.length <= max) s else s.take(max - 1) + "…"
 
     /** Plain-text invoice (Basic plan share). */
-    fun asText(sale: SaleEntity, items: List<SaleItemEntity>, company: String, currency: String): String = buildString {
+    fun asText(sale: SaleEntity, items: List<SaleItemEntity>, company: String, currency: String, payments: List<SalePaymentEntity> = emptyList()): String = buildString {
         appendLine(company); appendLine(str(R.string.invoice_x, sale.invoiceNo)); appendLine(Fmt.dateTime(sale.date))
-        appendLine(str(R.string.customer_x_x, sale.customerName, sale.customerPhone?.let { " ($it)" } ?: ""))
+        appendLine(str(R.string.customer_x_x, sale.customerName.ifBlank { str(R.string.walk_in_customer) }, sale.customerPhone?.let { " ($it)" } ?: ""))
         appendLine("--------------------------------")
         items.forEach { appendLine("${it.productName}\n  ${Fmt.qty(it.quantity)} x ${Fmt.money(currency, it.unitPrice)} = ${Fmt.money(currency, it.quantity * it.unitPrice)}") }
         appendLine("--------------------------------")
         appendLine(str(R.string.subtotal_x, Fmt.money(currency, sale.subtotal)))
         if (sale.discount > 0) appendLine(str(R.string.discount_x, Fmt.money(currency, sale.discount)))
         appendLine(str(R.string.total_x, Fmt.money(currency, sale.total)))
+        payments.forEach { appendLine("  ${Fmt.date(it.paidAt)} · ${it.summary()} · ${Fmt.money(currency, Money.fromMinor(it.amount))}") }
+        appendLine(str(R.string.paid_x, Fmt.money(currency, Money.fromMinor(sale.amountPaid))))
+        if (sale.status != SaleStatus.CANCELLED) appendLine(str(R.string.due_x, Fmt.money(currency, Money.fromMinor(sale.amountDue))))
         if (sale.status == SaleStatus.CANCELLED) appendLine(str(R.string.cancelled_2))
         append(str(R.string.thank_you_for_your_business))
     }

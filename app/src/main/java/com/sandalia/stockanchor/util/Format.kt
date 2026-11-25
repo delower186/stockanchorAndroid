@@ -58,6 +58,9 @@ object Dates {
 
     private val zone: ZoneId get() = ZoneId.systemDefault()
 
+    /** Epoch millis → ISO-8601 with this phone's offset, as the API expects. */
+    fun iso(millis: Long): String = java.time.Instant.ofEpochMilli(millis).atZone(zone).toOffsetDateTime().toString()
+
     fun startOfDay(d: LocalDate = LocalDate.now()) = d.atStartOfDay(zone).toInstant().toEpochMilli()
     fun endOfDay(d: LocalDate = LocalDate.now()) = d.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
 
