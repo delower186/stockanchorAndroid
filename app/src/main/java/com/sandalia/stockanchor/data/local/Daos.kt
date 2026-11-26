@@ -63,6 +63,16 @@ interface CatalogDao {
     )
     fun customers(query: String): Flow<List<CustomerEntity>>
 
+    @Query(
+        """SELECT c.id, c.name, c.phone, c.email, c.address, c.note,
+                  COALESCE(SUM(CASE WHEN s.status != 'cancelled' THEN s.amountDue ELSE 0 END), 0) AS due,
+                  COUNT(s.id) AS sales
+           FROM customers c LEFT JOIN sales s ON s.customerId = c.id
+           WHERE (:query = '' OR c.name LIKE '%' || :query || '%' OR c.phone LIKE '%' || :query || '%')
+           GROUP BY c.id ORDER BY c.name COLLATE NOCASE"""
+    )
+    fun customersWithDue(query: String): Flow<List<CustomerWithDue>>
+
     @Query("SELECT * FROM customers") suspend fun allCustomers(): List<CustomerEntity>
     @Query("SELECT * FROM customers WHERE id = :id") suspend fun customer(id: Long): CustomerEntity?
     @Query("SELECT * FROM customers WHERE phone = :phone LIMIT 1") suspend fun customerByPhone(phone: String): CustomerEntity?

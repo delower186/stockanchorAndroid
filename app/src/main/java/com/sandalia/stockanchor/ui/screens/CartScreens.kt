@@ -174,7 +174,7 @@ fun SellScreen(onDone: (Long) -> Unit, nav: NavHostController) {
                         onClick = {
                             val wh = vm.warehouseId ?: return@Button
                             runner.run(str(R.string.sale_completed)) {
-                                val id = container.repo.sale(vm.customer?.id, wh, discount, vm.note, vm.lines.toList(),
+                                val id = container.repo.sale(vm.customer?.id?.takeIf { session.premiumActive }, wh, discount, vm.note, vm.lines.toList(),
                                     // Paid at checkout: stamped now, not when the cart was opened.
                                     if (vm.payNow) listOf(vm.payment.copy(paidAt = System.currentTimeMillis())) else emptyList())
                                 vm.reset()
@@ -197,7 +197,7 @@ fun SellScreen(onDone: (Long) -> Unit, nav: NavHostController) {
         ) {
             item {
                 AppCard(Modifier.fillMaxWidth()) {
-                    CustomerPicker(vm.customer, { vm.customer = it }, canAdd = session.can(Perm.SALES_CREATE))
+                    CustomerPicker(vm.customer, { vm.customer = it }, canAdd = session.can(Perm.SALES_CREATE), locked = !session.premiumActive)
                     Spacer(Modifier.height(8.dp))
                     DropdownField(str(R.string.sell_from), warehouses, warehouses.firstOrNull { it.id == vm.warehouseId }, { it.name },
                         { it?.let { w -> vm.warehouseId = w.id } }, Modifier.fillMaxWidth())

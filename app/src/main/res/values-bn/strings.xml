@@ -691,4 +691,15 @@
     <string name="remove_ads_checking">আপনার কেনাকাটা যাচাই করা হচ্ছে…</string>
     <string name="no_ads_on_premium">প্রিমিয়ামে কোনো বিজ্ঞাপন নেই।</string>
     <string name="privacy_and_ad_settings">গোপনীয়তা ও বিজ্ঞাপন সেটিংস</string>
+    <string name="customer">গ্রাহক</string>
+    <string name="customers">গ্রাহক</string>
+    <string name="who_you_sell_to">যাদের কাছে বিক্রি করেন ও তাদের বাকি</string>
+    <string name="customer_management">গ্রাহক ব্যবস্থাপনা</string>
+    <string name="customer_management_text">গ্রাহকদের যোগাযোগ রাখুন, তাদের নামে বিক্রি করুন এবং কার কাছে বাকি আছে দেখুন। Basic-এ প্রতিটি বিক্রি সাধারণ ক্রেতার নামে হয়।</string>
+    <string name="no_customers_yet">এখনো কোনো গ্রাহক নেই</string>
+    <string name="no_customers_yet_text">যাদের কাছে বিক্রি করেন তাদের যোগ করুন, অথবা বিক্রির সময় গ্রাহক বাছাই করুন।</string>
+    <string name="edit_customer">গ্রাহক সম্পাদনা</string>
+    <string name="customer_saved">গ্রাহক সংরক্ষিত হয়েছে</string>
+    <string name="customer_deleted">গ্রাহক মুছে ফেলা হয়েছে</string>
+    <string name="past_sales_keep_customer">আগের বিক্রির ইনভয়েসে গ্রাহকের নাম ও ফোন থেকে যাবে।</string>
 </resources>

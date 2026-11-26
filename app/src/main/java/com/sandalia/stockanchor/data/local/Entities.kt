@@ -123,6 +123,20 @@ data class CustomerEntity(
     val note: String? = null,
 )
 
+/** A customer with what they still owe (unpaid amount of their non-cancelled sales, minor units) and their sales count. */
+data class CustomerWithDue(
+    val id: Long,
+    val name: String,
+    val phone: String?,
+    val email: String?,
+    val address: String?,
+    val note: String?,
+    val due: Long,
+    val sales: Int,
+) {
+    fun toEntity() = CustomerEntity(id, name, phone, email, address, note)
+}
+
 /** One payment towards a sale. [details] is a JSON object with the method's fields (see PaymentMethod). */
 @Entity(tableName = "sale_payments", indices = [Index("saleId")])
 data class SalePaymentEntity(

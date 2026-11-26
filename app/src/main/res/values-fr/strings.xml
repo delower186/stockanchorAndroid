@@ -697,4 +697,15 @@
     <string name="remove_ads_checking">Vérification de vos achats…</string>
     <string name="no_ads_on_premium">Premium est sans publicité.</string>
     <string name="privacy_and_ad_settings">Confidentialité et publicités</string>
+    <string name="customer">Client</string>
+    <string name="customers">Clients</string>
+    <string name="who_you_sell_to">À qui vous vendez et ce qu’ils doivent</string>
+    <string name="customer_management">Gestion des clients</string>
+    <string name="customer_management_text">Conservez les coordonnées de vos clients, attribuez-leur des ventes et voyez qui vous doit encore. En Basic, chaque vente va à un client de passage.</string>
+    <string name="no_customers_yet">Aucun client pour l’instant</string>
+    <string name="no_customers_yet_text">Ajoutez les personnes à qui vous vendez, ou choisissez un client lors d’une vente.</string>
+    <string name="edit_customer">Modifier le client</string>
+    <string name="customer_saved">Client enregistré</string>
+    <string name="customer_deleted">Client supprimé</string>
+    <string name="past_sales_keep_customer">Les ventes passées conservent le nom et le téléphone du client sur leurs factures.</string>
 </resources>

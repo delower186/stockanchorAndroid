@@ -691,4 +691,15 @@
     <string name="remove_ads_checking">Checking your purchases…</string>
     <string name="no_ads_on_premium">Premium has no ads.</string>
     <string name="privacy_and_ad_settings">Privacy &amp; ad settings</string>
+    <string name="customer">Customer</string>
+    <string name="customers">Customers</string>
+    <string name="who_you_sell_to">Who you sell to, and what they owe</string>
+    <string name="customer_management">Customer management</string>
+    <string name="customer_management_text">Keep your customers\' contacts, put sales on their name and see who still owes you. On Basic every sale goes to a walk-in customer.</string>
+    <string name="no_customers_yet">No customers yet</string>
+    <string name="no_customers_yet_text">Add the people you sell to, or pick a customer when you make a sale.</string>
+    <string name="edit_customer">Edit customer</string>
+    <string name="customer_saved">Customer saved</string>
+    <string name="customer_deleted">Customer deleted</string>
+    <string name="past_sales_keep_customer">Past sales keep the customer\'s name and phone on their invoices.</string>
 </resources>

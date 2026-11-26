@@ -1,5 +1,6 @@
 package com.sandalia.stockanchor.ui.screens
 
+import androidx.compose.material.icons.filled.People
 import com.sandalia.stockanchor.util.Analytics
 import com.sandalia.stockanchor.R
 import com.sandalia.stockanchor.ui.components.FormField
@@ -792,6 +793,7 @@ fun MoreScreen(nav: NavHostController) {
             MenuRow(Icons.Filled.LocalShipping, str(R.string.suppliers), str(R.string.who_you_buy_from), premium = locked) { go(Routes.SUPPLIERS) }
             SectionTitle(str(R.string.business))
             MenuRow(Icons.AutoMirrored.Filled.ReceiptLong, str(R.string.sales_invoices), str(R.string.history_cancellations_pdf)) { go(Routes.SALES) }
+            MenuRow(Icons.Filled.People, str(R.string.customers), str(R.string.who_you_sell_to), premium = locked) { go(Routes.CUSTOMERS) }
             if (session.can(Perm.EXPENSES_MANAGE) || session.can(Perm.REPORTS_VIEW) || locked) MenuRow(Icons.Filled.Payments, str(R.string.expenses), str(R.string.rent_salaries_for_net_profit), premium = locked) { go(Routes.EXPENSES) }
             if (session.can(Perm.DATA_EXPORT) || session.can(Perm.DATA_IMPORT) || locked) MenuRow(Icons.Filled.ImportExport, str(R.string.import_export_csv), str(R.string.spreadsheets_in_and_out), premium = locked) { go(Routes.DATA) }
             if (session.can(Perm.TEAM_MANAGE) || locked) MenuRow(Icons.Filled.Group, str(R.string.team_permissions), str(R.string.staff_accounts), premium = locked) { go(Routes.TEAM) }

@@ -691,4 +691,15 @@
     <string name="remove_ads_checking">Deine Käufe werden geprüft…</string>
     <string name="no_ads_on_premium">Premium ist werbefrei.</string>
     <string name="privacy_and_ad_settings">Datenschutz- &amp; Werbeeinstellungen</string>
+    <string name="customer">Kunde</string>
+    <string name="customers">Kunden</string>
+    <string name="who_you_sell_to">Wem du verkaufst und was offen ist</string>
+    <string name="customer_management">Kundenverwaltung</string>
+    <string name="customer_management_text">Speichere Kundenkontakte, buche Verkäufe auf ihren Namen und sieh, wer noch etwas schuldet. In Basic geht jeder Verkauf an einen Laufkunden.</string>
+    <string name="no_customers_yet">Noch keine Kunden</string>
+    <string name="no_customers_yet_text">Füge hinzu, wem du verkaufst, oder wähle beim Verkauf einen Kunden.</string>
+    <string name="edit_customer">Kunde bearbeiten</string>
+    <string name="customer_saved">Kunde gespeichert</string>
+    <string name="customer_deleted">Kunde gelöscht</string>
+    <string name="past_sales_keep_customer">Frühere Verkäufe behalten Name und Telefon des Kunden auf ihren Rechnungen.</string>
 </resources>

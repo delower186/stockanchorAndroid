@@ -691,4 +691,15 @@
     <string name="remove_ads_checking">आपकी खरीदारी जाँची जा रही है…</string>
     <string name="no_ads_on_premium">प्रीमियम में कोई विज्ञापन नहीं है।</string>
     <string name="privacy_and_ad_settings">गोपनीयता और विज्ञापन सेटिंग</string>
+    <string name="customer">ग्राहक</string>
+    <string name="customers">ग्राहक</string>
+    <string name="who_you_sell_to">जिन्हें आप बेचते हैं और उनका बकाया</string>
+    <string name="customer_management">ग्राहक प्रबंधन</string>
+    <string name="customer_management_text">ग्राहकों के संपर्क रखें, उनके नाम पर बिक्री करें और देखें किसका बकाया है। Basic में हर बिक्री सामान्य ग्राहक के नाम होती है।</string>
+    <string name="no_customers_yet">अभी कोई ग्राहक नहीं</string>
+    <string name="no_customers_yet_text">जिन्हें आप बेचते हैं उन्हें जोड़ें, या बिक्री करते समय ग्राहक चुनें।</string>
+    <string name="edit_customer">ग्राहक संपादित करें</string>
+    <string name="customer_saved">ग्राहक सहेजा गया</string>
+    <string name="customer_deleted">ग्राहक हटाया गया</string>
+    <string name="past_sales_keep_customer">पिछली बिक्री के इनवॉइस पर ग्राहक का नाम और फ़ोन बना रहेगा।</string>
 </resources>

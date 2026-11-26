@@ -381,6 +381,9 @@ class StockRepository(
     // ------------------------------------------------------------------ customers
     fun customers(query: String = "") = catalog.customers(query.trim())
 
+    /** Customers with their outstanding balance (Premium "Customers" screen). */
+    fun customersWithDue(query: String = "") = catalog.customersWithDue(query.trim())
+
     /** Adds or edits a customer; returns its id (the new sale can pick it right away). Phone numbers are unique. */
     suspend fun saveCustomer(id: Long?, name: String, phone: String?, email: String? = null, address: String? = null, note: String? = null): Long {
         if (name.isBlank()) throw UserFacingException(str(R.string.customer_name_is_required))

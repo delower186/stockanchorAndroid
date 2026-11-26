@@ -715,4 +715,15 @@
     <string name="remove_ads_checking">جارٍ التحقق من مشترياتك…</string>
     <string name="no_ads_on_premium">لا إعلانات في Premium.</string>
     <string name="privacy_and_ad_settings">إعدادات الخصوصية والإعلانات</string>
+    <string name="customer">العميل</string>
+    <string name="customers">العملاء</string>
+    <string name="who_you_sell_to">من تبيع لهم وما عليهم</string>
+    <string name="customer_management">إدارة العملاء</string>
+    <string name="customer_management_text">احفظ جهات اتصال عملائك، وسجّل المبيعات بأسمائهم، واعرف من لا يزال مدينًا لك. في Basic تُسجَّل كل عملية بيع لعميل عابر.</string>
+    <string name="no_customers_yet">لا يوجد عملاء بعد</string>
+    <string name="no_customers_yet_text">أضف من تبيع لهم، أو اختر عميلًا عند إجراء عملية بيع.</string>
+    <string name="edit_customer">تعديل العميل</string>
+    <string name="customer_saved">تم حفظ العميل</string>
+    <string name="customer_deleted">تم حذف العميل</string>
+    <string name="past_sales_keep_customer">تحتفظ المبيعات السابقة باسم العميل وهاتفه في فواتيرها.</string>
 </resources>

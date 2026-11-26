@@ -78,6 +78,7 @@ import com.sandalia.stockanchor.ui.screens.SellScreen
 import com.sandalia.stockanchor.ui.screens.SettingsScreen
 import com.sandalia.stockanchor.ui.screens.SubscriptionScreen
 import com.sandalia.stockanchor.ui.screens.SuppliersScreen
+import com.sandalia.stockanchor.ui.screens.CustomersScreen
 import com.sandalia.stockanchor.ui.screens.TeamScreen
 import com.sandalia.stockanchor.ui.screens.TransfersScreen
 import com.sandalia.stockanchor.ui.screens.WarehousesScreen
@@ -93,6 +94,7 @@ object Routes {
     const val CATEGORIES = "categories"
     const val WAREHOUSES = "warehouses"
     const val SUPPLIERS = "suppliers"
+    const val CUSTOMERS = "customers"
     const val PURCHASE = "purchase"
     const val PURCHASES = "purchases"
     const val INVOICE = "invoice/{id}"
@@ -202,6 +204,7 @@ fun AppNav(startRoute: String?, onStartRouteConsumed: () -> Unit) {
                 composable(Routes.CATEGORIES) { CategoriesScreen(back) }
                 composable(Routes.WAREHOUSES) { WarehousesScreen(back) }
                 composable(Routes.SUPPLIERS) { SuppliersScreen(back) }
+                composable(Routes.CUSTOMERS) { CustomersScreen(back) }
                 composable(Routes.PURCHASE) { PurchaseScreen(back) }
                 composable(Routes.PURCHASES) { PurchasesScreen(nav) }
                 composable(Routes.INVOICE, listOf(navArgument("id") { type = NavType.LongType })) {

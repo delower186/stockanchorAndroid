@@ -60,18 +60,21 @@ import com.sandalia.stockanchor.util.Validate
  * dialog on top, so the cart and everything else on the sale screen stays as it is.
  */
 @Composable
-fun CustomerPicker(customer: CustomerEntity?, onPick: (CustomerEntity?) -> Unit, canAdd: Boolean, modifier: Modifier = Modifier) {
+fun CustomerPicker(customer: CustomerEntity?, onPick: (CustomerEntity?) -> Unit, canAdd: Boolean, modifier: Modifier = Modifier, locked: Boolean = false) {
     var open by remember { mutableStateOf(false) }
-    OutlinedCard(onClick = { open = true }, modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+    val openPaywall = LocalOpenPaywall.current
+    // Basic: every sale goes to the walk-in customer; choosing customers is part of Premium.
+    OutlinedCard(onClick = { if (locked) openPaywall() else open = true }, modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Person, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(str(R.string.customer_optional), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(customer?.name ?: str(R.string.walk_in_customer), style = MaterialTheme.typography.bodyLarge)
-                customer?.phone?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                Text(if (locked) str(R.string.customer) else str(R.string.customer_optional), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(customer?.takeUnless { locked }?.name ?: str(R.string.walk_in_customer), style = MaterialTheme.typography.bodyLarge)
+                customer?.takeUnless { locked }?.phone?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            if (customer != null) IconButton(onClick = { onPick(null) }) { Icon(Icons.Filled.Close, str(R.string.walk_in_customer)) }
+            if (locked) PremiumChip()
+            else if (customer != null) IconButton(onClick = { onPick(null) }) { Icon(Icons.Filled.Close, str(R.string.walk_in_customer)) }
         }
     }
     if (open) CustomerSearchDialog(canAdd, onPick = { onPick(it); open = false }, onDismiss = { open = false })
