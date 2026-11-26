@@ -76,6 +76,8 @@ android {
 
     buildTypes {
         debug {
+            // -PsideBySide=true: installs next to the Play Store app (own package and data), e.g. on a real phone.
+            if (findProperty("sideBySide") == "true") applicationIdSuffix = ".test"
             // Lets you test Premium without Play Billing against an API running SUBSCRIPTION_VERIFY_MODE=fake.
             buildConfigField("boolean", "ALLOW_TEST_PURCHASES", "true")
             // Settings → Cloud server lets developers point the app at another API

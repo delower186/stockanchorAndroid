@@ -175,7 +175,8 @@ fun SellScreen(onDone: (Long) -> Unit, nav: NavHostController) {
                             val wh = vm.warehouseId ?: return@Button
                             runner.run(str(R.string.sale_completed)) {
                                 val id = container.repo.sale(vm.customer?.id, wh, discount, vm.note, vm.lines.toList(),
-                                    if (vm.payNow) listOf(vm.payment) else emptyList())
+                                    // Paid at checkout: stamped now, not when the cart was opened.
+                                    if (vm.payNow) listOf(vm.payment.copy(paidAt = System.currentTimeMillis())) else emptyList())
                                 vm.reset()
                                 com.sandalia.stockanchor.work.LowStockNotifier.check(context)
                                 onDone(id)
@@ -400,7 +401,6 @@ fun PurchaseScreen(onBack: () -> Unit) {
                             val code = BarcodeScanner.scan(context) ?: return@launch
                             val p = container.repo.findByCode(code)
                             if (p == null) runner.toast(str(R.string.no_product_with_barcode_x, code))
-                            else if (supplierFilter != null && p.supplierId != supplierFilter) runner.toast(str(R.string.x_isn_t_from_this_supplier, p.name))
                             else vm.add(ProductWithStock(p.id, p.name, p.sku, p.barcode, p.categoryId, null, p.warehouseId, null, p.unit, p.costPrice, p.salePrice, p.lowStockThreshold, 0.0), purchase = true)
                         }
                     }, modifier = Modifier.height(48.dp)) { Icon(Icons.Filled.QrCodeScanner, str(R.string.scan)) }
@@ -415,7 +415,7 @@ fun PurchaseScreen(onBack: () -> Unit) {
         }
     }
 
-    if (picking) ProductPickerSheet(vm.warehouseId, showCost = true, supplierId = supplierFilter, onPick = { vm.add(it, purchase = true); picking = false }, onDismiss = { picking = false })
+    if (picking) ProductPickerSheet(vm.warehouseId, showCost = true, supplierFirst = supplierFilter, onPick = { vm.add(it, purchase = true); picking = false }, onDismiss = { picking = false })
 }
 
 /* ============================================================ Purchase history */

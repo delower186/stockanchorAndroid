@@ -104,8 +104,11 @@ class AccountManager(
      * otherwise on this device. A currency saved here was chosen on purpose, so language changes no longer touch it.
      */
     suspend fun saveCompany(name: String, currencyCode: String) {
-        if (session.current.isCloud) store(api.call { updateCompany(CompanyRequest(name, currencyCode, Currencies.SOURCE_USER)) })
-        else session.setCompany(name, currencyCode)
+        // Only picking a different currency makes it the user's choice; renaming the business keeps an automatic one.
+        val current = session.current
+        val source = if (currencyCode == current.currencyCode) current.currencySource else Currencies.SOURCE_USER
+        if (current.isCloud) store(api.call { updateCompany(CompanyRequest(name, currencyCode, source)) })
+        else session.setCompany(name, currencyCode, source)
     }
 
     /**

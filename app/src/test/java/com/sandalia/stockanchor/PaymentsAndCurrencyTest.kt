@@ -3,12 +3,15 @@ package com.sandalia.stockanchor
 import com.sandalia.stockanchor.domain.PaymentDraft
 import com.sandalia.stockanchor.domain.PaymentField
 import com.sandalia.stockanchor.domain.PaymentMethod
+import com.sandalia.stockanchor.domain.isRealDate
 import com.sandalia.stockanchor.util.Currencies
 import com.sandalia.stockanchor.util.Fmt
 import com.sandalia.stockanchor.util.Money
 import com.sandalia.stockanchor.util.PaymentStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PaymentsAndCurrencyTest {
@@ -120,5 +123,14 @@ class PaymentsAndCurrencyTest {
         assertEquals("-US$12.00", Fmt.money(Currencies.symbol("USD"), -12.0))
         assertEquals("USD", Currencies.codeForLegacySymbol("$"))
         assertEquals("BDT", Currencies.codeForLegacySymbol("৳"))
+    }
+
+    @Test
+    fun chequeDateMustBeARealDate() {
+        assertTrue(isRealDate("2026-11-30"))
+        assertTrue(isRealDate("2028-02-29"))
+        assertFalse(isRealDate("2026-13-45"))
+        assertFalse(isRealDate("2026-02-30"))
+        assertFalse(isRealDate("30/11/2026"))
     }
 }

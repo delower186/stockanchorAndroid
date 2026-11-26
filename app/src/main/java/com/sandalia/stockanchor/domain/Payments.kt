@@ -87,7 +87,7 @@ data class PaymentDraft(
         method.required.firstOrNull { value(it).isBlank() }?.let { return R.string.pay_error_required }
         if (method.fields.any { it.isLast4 && value(it).isNotBlank() && !Regex("\\d{4}").matches(value(it).trim()) }) return R.string.pay_error_last4
         if (PaymentField.CHEQUE_DATE in method.fields && value(PaymentField.CHEQUE_DATE).isNotBlank() &&
-            !Regex("\\d{4}-\\d{2}-\\d{2}").matches(value(PaymentField.CHEQUE_DATE).trim())
+            !isRealDate(value(PaymentField.CHEQUE_DATE).trim())
         ) return R.string.pay_error_date
         return null
     }
@@ -130,3 +130,8 @@ fun SalePaymentEntity.summary(): String {
     }
     return parts.filterNot { it.isNullOrBlank() }.joinToString(" · ")
 }
+
+/** A real calendar date written YYYY-MM-DD ("2026-13-45" and "2026-02-30" are not). */
+internal fun isRealDate(text: String): Boolean =
+    Regex("\\d{4}-\\d{2}-\\d{2}").matches(text) &&
+        runCatching { java.time.LocalDate.parse(text) }.isSuccess

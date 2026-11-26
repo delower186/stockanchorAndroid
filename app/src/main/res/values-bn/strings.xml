@@ -505,7 +505,6 @@
     <string name="name_sku_or_barcode">নাম, SKU বা বারকোড</string>
     <string name="no_products_in_this_warehouse_yet">এই গুদামে এখনো কোনো পণ্য নেই।</string>
     <string name="no_products_from_this_supplier">এই সরবরাহকারীর সাথে কোনো পণ্য যুক্ত নেই। পণ্যে সরবরাহকারী সেট করুন, অথবা \"কোনো সরবরাহকারী নেই\" বেছে নিন।</string>
-    <string name="x_isn_t_from_this_supplier">\"%1$s\" এই সরবরাহকারীর পণ্য নয়</string>
     <string name="no_matches_2">কিছু পাওয়া যায়নি।</string>
     <string name="cost_x">ক্রয়মূল্য %1$s</string>
     <string name="manage_products_categories">পণ্য ও ক্যাটাগরি পরিচালনা</string>

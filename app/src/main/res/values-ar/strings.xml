@@ -505,7 +505,6 @@
     <string name="name_sku_or_barcode">الاسم أو SKU أو الباركود</string>
     <string name="no_products_in_this_warehouse_yet">لا توجد منتجات في هذا المستودع بعد.</string>
     <string name="no_products_from_this_supplier">لا توجد منتجات مرتبطة بهذا المورد. عيّن المورد في المنتج أو اختر بدون مورد.</string>
-    <string name="x_isn_t_from_this_supplier">\"%1$s\" ليس من هذا المورد</string>
     <string name="no_matches_2">لا توجد نتائج.</string>
     <string name="cost_x">التكلفة %1$s</string>
     <string name="manage_products_categories">إدارة المنتجات والفئات</string>

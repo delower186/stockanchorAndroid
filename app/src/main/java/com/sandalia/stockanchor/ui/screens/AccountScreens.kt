@@ -837,7 +837,8 @@ fun SettingsScreen(nav: NavHostController) {
     val session by container.session.state.collectAsStateWithLifecycle()
     val runner = rememberRunner()
     var company by rememberSaveable { mutableStateOf(session.companyName) }
-    var currency by rememberSaveable { mutableStateOf(session.currencyCode) }
+    // Keyed: a language change can switch an automatic currency while the screen restores its old state.
+    var currency by rememberSaveable(session.currencyCode) { mutableStateOf(session.currencyCode) }
     var server by rememberSaveable { mutableStateOf(container.session.baseUrl()) }
 
     ScreenScaffold(str(R.string.settings), onBack = { nav.popBackStack() }, busy = runner.busy) { pad ->
@@ -873,6 +874,14 @@ fun SettingsScreen(nav: NavHostController) {
             AppCard(Modifier.fillMaxWidth()) {
                 val activity = LocalActivity.current ?: return@AppCard
                 val currentLanguage = remember { I18n.current(activity) }
+                // Switch only after the menu's popup has closed: recreating the activity while it animates out leaves
+                // an orphaned popup window that swallows the next Back press (and closes the app).
+                var pendingLanguage by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(pendingLanguage) {
+                    val tag = pendingLanguage ?: return@LaunchedEffect
+                    delay(400)
+                    I18n.setLanguage(activity, tag)
+                }
                 DropdownField(
                     str(R.string.language), I18n.LANGUAGES.map { it.first }, currentLanguage,
                     { tag -> I18n.LANGUAGES.first { it.first == tag }.second ?: str(R.string.language_auto_x, I18n.nameOf(I18n.automatic(activity))) },
@@ -881,7 +890,7 @@ fun SettingsScreen(nav: NavHostController) {
                             // An automatic currency follows the new language; a currency the user picked is kept.
                             val newLanguage = tag.ifBlank { I18n.automatic(activity) }
                             container.appScope.launch { container.account.languageChanged(newLanguage) }
-                            I18n.setLanguage(activity, tag)
+                            pendingLanguage = tag
                         }
                     },
                     Modifier.fillMaxWidth(),

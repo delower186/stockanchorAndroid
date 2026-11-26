@@ -1,5 +1,7 @@
 package com.sandalia.stockanchor.ui.navigation
 
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
 import com.sandalia.stockanchor.util.Analytics
 import androidx.annotation.StringRes
 import com.sandalia.stockanchor.R
@@ -145,6 +147,8 @@ fun AppNav(startRoute: String?, onStartRouteConsumed: () -> Unit) {
 
     LaunchedEffect(startRoute) {
         if (startRoute != null) {
+            // The NavHost below sets the graph on its first composition; navigating earlier crashes.
+            snapshotFlow { nav.currentBackStackEntry }.first { it != null }
             // Dashboard means "leave whatever flow is open" (e.g. after the session ended), not a push on top of it.
             if (startRoute == Routes.DASHBOARD) nav.goHome() else nav.navigate(startRoute)
             onStartRouteConsumed()

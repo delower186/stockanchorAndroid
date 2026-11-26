@@ -42,7 +42,8 @@ import kotlinx.coroutines.launch
 /**
  * Bottom sheet to choose a product. Stock shown is for [warehouseId] (or all warehouses).
  * With [onlyWarehouse] the list is limited to products assigned to, or stocked in, [warehouseId].
- * Premium users get a scan button.
+ * Premium users get a scan button. [supplierFirst] lists that supplier's products (linked or bought before) at the top
+ * while keeping every other product available: the same product can be bought from any supplier.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,6 +52,7 @@ fun ProductPickerSheet(
     showCost: Boolean,
     onlyWarehouse: Boolean = false,
     supplierId: Long? = null,
+    supplierFirst: Long? = null,
     onPick: (ProductWithStock) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -61,8 +63,14 @@ fun ProductPickerSheet(
         container.db.catalog().products(query.trim(), null, if (onlyWarehouse) warehouseId else null, supplierId)
     }
         .collectAsStateWithLifecycle(emptyList())
+    val fromSupplier by remember(query, supplierFirst) {
+        if (supplierFirst == null) kotlinx.coroutines.flow.flowOf(emptyList())
+        else container.db.catalog().products(query.trim(), null, null, supplierFirst)
+    }.collectAsStateWithLifecycle(emptyList())
+    val supplierIds = remember(fromSupplier) { fromSupplier.mapTo(HashSet()) { it.id } }
     // A product's home warehouse doesn't mean it is there: selling offers only what this warehouse actually holds.
-    val products = if (onlyWarehouse) found.filter { it.quantity > 0 } else found
+    val products = (if (onlyWarehouse) found.filter { it.quantity > 0 } else found)
+        .let { list -> if (supplierIds.isEmpty()) list else list.sortedByDescending { it.id in supplierIds } }
     val stockHere by remember(warehouseId) { container.db.catalog().products("", null, warehouseId, null) }
         .collectAsStateWithLifecycle(emptyList())
     val qtyHere = remember(stockHere) { stockHere.associate { it.id to it.quantity } }

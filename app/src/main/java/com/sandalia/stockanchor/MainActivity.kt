@@ -46,7 +46,8 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        startRoute = intent?.getStringExtra(EXTRA_ROUTE)
+        // Only on a fresh start: a recreated activity (rotation, language change) restores its own screens.
+        if (savedInstanceState == null) startRoute = intent?.getStringExtra(EXTRA_ROUTE)
 
         val container = (application as StockAnchorApp).container
 

@@ -505,7 +505,6 @@
     <string name="name_sku_or_barcode">Name, SKU oder Barcode</string>
     <string name="no_products_in_this_warehouse_yet">Noch keine Produkte in diesem Lager.</string>
     <string name="no_products_from_this_supplier">Keine Produkte mit diesem Lieferanten verknüpft. Lege den Lieferanten beim Produkt fest oder wähle Kein Lieferant.</string>
-    <string name="x_isn_t_from_this_supplier">\"%1$s\" ist nicht von diesem Lieferanten</string>
     <string name="no_matches_2">Keine Treffer.</string>
     <string name="cost_x">Einkauf %1$s</string>
     <string name="manage_products_categories">Produkte &amp; Kategorien verwalten</string>
