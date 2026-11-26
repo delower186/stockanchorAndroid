@@ -702,4 +702,9 @@
     <string name="customer_saved">Kunde gespeichert</string>
     <string name="customer_deleted">Kunde gelöscht</string>
     <string name="past_sales_keep_customer">Frühere Verkäufe behalten Name und Telefon des Kunden auf ihren Rechnungen.</string>
+    <string name="invoices">Rechnungen</string>
+    <string name="total_sales">Gesamtumsatz</string>
+    <string name="name_on_invoice_optional">Kundenname (optional)</string>
+    <string name="name_on_invoice_hint">Nur auf dieser Rechnung gedruckt. Kunden speichern und offene Beträge verfolgen gehört zu Premium.</string>
+    <string name="no_invoices_for_customer">Noch keine Rechnungen für diesen Kunden.</string>
 </resources>

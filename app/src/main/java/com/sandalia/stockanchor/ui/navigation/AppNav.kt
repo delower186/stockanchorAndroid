@@ -79,6 +79,7 @@ import com.sandalia.stockanchor.ui.screens.SettingsScreen
 import com.sandalia.stockanchor.ui.screens.SubscriptionScreen
 import com.sandalia.stockanchor.ui.screens.SuppliersScreen
 import com.sandalia.stockanchor.ui.screens.CustomersScreen
+import com.sandalia.stockanchor.ui.screens.CustomerScreen
 import com.sandalia.stockanchor.ui.screens.TeamScreen
 import com.sandalia.stockanchor.ui.screens.TransfersScreen
 import com.sandalia.stockanchor.ui.screens.WarehousesScreen
@@ -95,6 +96,7 @@ object Routes {
     const val WAREHOUSES = "warehouses"
     const val SUPPLIERS = "suppliers"
     const val CUSTOMERS = "customers"
+    const val CUSTOMER = "customer/{id}"
     const val PURCHASE = "purchase"
     const val PURCHASES = "purchases"
     const val INVOICE = "invoice/{id}"
@@ -113,6 +115,7 @@ object Routes {
     fun productEdit(id: Long = 0) = "product_edit/$id"
     fun product(id: Long) = "product/$id"
     fun invoice(id: Long) = "invoice/$id"
+    fun customer(id: Long) = "customer/$id"
     fun movements(productId: Long? = null) = "movements?productId=${productId ?: -1}"
     /** mode: "upgrade" (after a purchase or promo code: create an account or sign in) or "login" (sign in only) */
     fun account(mode: String) = "account?mode=$mode"
@@ -204,7 +207,10 @@ fun AppNav(startRoute: String?, onStartRouteConsumed: () -> Unit) {
                 composable(Routes.CATEGORIES) { CategoriesScreen(back) }
                 composable(Routes.WAREHOUSES) { WarehousesScreen(back) }
                 composable(Routes.SUPPLIERS) { SuppliersScreen(back) }
-                composable(Routes.CUSTOMERS) { CustomersScreen(back) }
+                composable(Routes.CUSTOMERS) { CustomersScreen(back, onOpen = { id -> nav.navigate(Routes.customer(id)) }) }
+                composable(Routes.CUSTOMER, listOf(navArgument("id") { type = NavType.LongType })) {
+                    CustomerScreen(it.arguments?.getLong("id") ?: 0L, back, onInvoice = { id -> nav.navigate(Routes.invoice(id)) })
+                }
                 composable(Routes.PURCHASE) { PurchaseScreen(back) }
                 composable(Routes.PURCHASES) { PurchasesScreen(nav) }
                 composable(Routes.INVOICE, listOf(navArgument("id") { type = NavType.LongType })) {

@@ -702,4 +702,9 @@
     <string name="customer_saved">Customer saved</string>
     <string name="customer_deleted">Customer deleted</string>
     <string name="past_sales_keep_customer">Past sales keep the customer\'s name and phone on their invoices.</string>
+    <string name="invoices">Invoices</string>
+    <string name="total_sales">Total sales</string>
+    <string name="name_on_invoice_optional">Customer name (optional)</string>
+    <string name="name_on_invoice_hint">Printed on this invoice only. Saving customers and tracking what they owe is part of Premium.</string>
+    <string name="no_invoices_for_customer">No invoices for this customer yet.</string>
 </resources>

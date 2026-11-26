@@ -726,4 +726,9 @@
     <string name="customer_saved">تم حفظ العميل</string>
     <string name="customer_deleted">تم حذف العميل</string>
     <string name="past_sales_keep_customer">تحتفظ المبيعات السابقة باسم العميل وهاتفه في فواتيرها.</string>
+    <string name="invoices">الفواتير</string>
+    <string name="total_sales">إجمالي المبيعات</string>
+    <string name="name_on_invoice_optional">اسم العميل (اختياري)</string>
+    <string name="name_on_invoice_hint">يُطبع في هذه الفاتورة فقط. حفظ العملاء ومتابعة ما عليهم جزء من Premium.</string>
+    <string name="no_invoices_for_customer">لا توجد فواتير لهذا العميل بعد.</string>
 </resources>

@@ -702,4 +702,9 @@
     <string name="customer_saved">ग्राहक सहेजा गया</string>
     <string name="customer_deleted">ग्राहक हटाया गया</string>
     <string name="past_sales_keep_customer">पिछली बिक्री के इनवॉइस पर ग्राहक का नाम और फ़ोन बना रहेगा।</string>
+    <string name="invoices">इनवॉइस</string>
+    <string name="total_sales">कुल बिक्री</string>
+    <string name="name_on_invoice_optional">ग्राहक का नाम (वैकल्पिक)</string>
+    <string name="name_on_invoice_hint">सिर्फ़ इस इनवॉइस पर छपेगा। ग्राहक सहेजना और उनका बकाया देखना Premium का हिस्सा है।</string>
+    <string name="no_invoices_for_customer">इस ग्राहक का अभी कोई इनवॉइस नहीं।</string>
 </resources>

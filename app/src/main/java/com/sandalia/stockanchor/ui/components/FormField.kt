@@ -71,6 +71,7 @@ fun FormField(
     singleLine: Boolean = false,
     minLines: Int = 1,
     hint: String? = null,
+    placeholder: String? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     trailingIcon: (@Composable () -> Unit)? = null,
@@ -90,6 +91,7 @@ fun FormField(
             }
         },
         label = { Text(label) },
+        placeholder = placeholder?.let { { Text(it) } },
         singleLine = singleLine,
         minLines = minLines,
         isError = shown != null,

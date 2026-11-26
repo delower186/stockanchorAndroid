@@ -708,4 +708,9 @@
     <string name="customer_saved">Cliente guardado</string>
     <string name="customer_deleted">Cliente eliminado</string>
     <string name="past_sales_keep_customer">Las ventas anteriores conservan el nombre y el teléfono del cliente en sus facturas.</string>
+    <string name="invoices">Facturas</string>
+    <string name="total_sales">Ventas totales</string>
+    <string name="name_on_invoice_optional">Nombre del cliente (opcional)</string>
+    <string name="name_on_invoice_hint">Solo se imprime en esta factura. Guardar clientes y seguir lo que deben es parte de Premium.</string>
+    <string name="no_invoices_for_customer">Este cliente aún no tiene facturas.</string>
 </resources>

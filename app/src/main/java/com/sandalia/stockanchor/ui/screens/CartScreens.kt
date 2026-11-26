@@ -96,6 +96,8 @@ class CartViewModel : ViewModel() {
     var warehouseId by mutableStateOf<Long?>(null)
     /** Null = walk-in sale. */
     var customer by mutableStateOf<CustomerEntity?>(null)
+    /** Basic: just the name printed on the invoice instead of "Walk-in customer"; no customer record is created. */
+    var customerName by mutableStateOf("")
     /** Payment received now; off = the whole amount stays due. The amount follows the total until it is edited. */
     var payNow by mutableStateOf(true)
     var payment by mutableStateOf(PaymentDraft())
@@ -115,7 +117,7 @@ class CartViewModel : ViewModel() {
     fun setAmount(index: Int, a: Double) { lines[index] = lines[index].copy(unitAmount = a) }
 
     fun reset() {
-        lines.clear(); customer = null; discount = ""; note = ""; supplierId = null
+        lines.clear(); customer = null; customerName = ""; discount = ""; note = ""; supplierId = null
         payNow = true; payment = PaymentDraft(); paymentAmountEdited = false
     }
 }
@@ -174,7 +176,7 @@ fun SellScreen(onDone: (Long) -> Unit, nav: NavHostController) {
                         onClick = {
                             val wh = vm.warehouseId ?: return@Button
                             runner.run(str(R.string.sale_completed)) {
-                                val id = container.repo.sale(vm.customer?.id?.takeIf { session.premiumActive }, wh, discount, vm.note, vm.lines.toList(),
+                                val id = container.repo.sale(vm.customer?.id?.takeIf { session.premiumActive }, vm.customerName.takeUnless { session.premiumActive }, wh, discount, vm.note, vm.lines.toList(),
                                     // Paid at checkout: stamped now, not when the cart was opened.
                                     if (vm.payNow) listOf(vm.payment.copy(paidAt = System.currentTimeMillis())) else emptyList())
                                 vm.reset()
@@ -197,7 +199,12 @@ fun SellScreen(onDone: (Long) -> Unit, nav: NavHostController) {
         ) {
             item {
                 AppCard(Modifier.fillMaxWidth()) {
-                    CustomerPicker(vm.customer, { vm.customer = it }, canAdd = session.can(Perm.SALES_CREATE), locked = !session.premiumActive)
+                    if (session.premiumActive) CustomerPicker(vm.customer, { vm.customer = it }, canAdd = session.can(Perm.SALES_CREATE))
+                    else FormField(
+                        vm.customerName, { vm.customerName = it }, str(R.string.name_on_invoice_optional), Modifier.fillMaxWidth(),
+                        singleLine = true, maxLength = FieldLimit.NAME, placeholder = str(R.string.walk_in_customer),
+                        hint = str(R.string.name_on_invoice_hint),
+                    )
                     Spacer(Modifier.height(8.dp))
                     DropdownField(str(R.string.sell_from), warehouses, warehouses.firstOrNull { it.id == vm.warehouseId }, { it.name },
                         { it?.let { w -> vm.warehouseId = w.id } }, Modifier.fillMaxWidth())

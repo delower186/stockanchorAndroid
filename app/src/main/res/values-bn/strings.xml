@@ -702,4 +702,9 @@
     <string name="customer_saved">গ্রাহক সংরক্ষিত হয়েছে</string>
     <string name="customer_deleted">গ্রাহক মুছে ফেলা হয়েছে</string>
     <string name="past_sales_keep_customer">আগের বিক্রির ইনভয়েসে গ্রাহকের নাম ও ফোন থেকে যাবে।</string>
+    <string name="invoices">ইনভয়েস</string>
+    <string name="total_sales">মোট বিক্রি</string>
+    <string name="name_on_invoice_optional">গ্রাহকের নাম (ঐচ্ছিক)</string>
+    <string name="name_on_invoice_hint">শুধু এই ইনভয়েসে ছাপা হবে। গ্রাহক সংরক্ষণ ও তাদের বাকি হিসাব Premium-এর অংশ।</string>
+    <string name="no_invoices_for_customer">এই গ্রাহকের এখনো কোনো ইনভয়েস নেই।</string>
 </resources>

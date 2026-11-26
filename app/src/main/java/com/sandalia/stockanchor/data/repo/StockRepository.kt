@@ -255,7 +255,7 @@ class StockRepository(
      * their total can't exceed the sale total, and whatever is left stays due.
      */
     suspend fun sale(
-        customerId: Long?, warehouseId: Long, discount: Double, note: String?, lines: List<CartLine>, payments: List<PaymentDraft>,
+        customerId: Long?, customerName: String?, warehouseId: Long, discount: Double, note: String?, lines: List<CartLine>, payments: List<PaymentDraft>,
     ): Long {
         if (lines.isEmpty()) throw UserFacingException(str(R.string.add_at_least_one_product))
         val subtotal = lines.sumOf { it.lineTotal }
@@ -278,7 +278,7 @@ class StockRepository(
             val customer = customerId?.let { catalog.customer(it) }
             val saleId = tx.insertSale(
                 SaleEntity(
-                    invoiceNo = invoice, customerName = customer?.name.orEmpty(), customerPhone = customer?.phone,
+                    invoiceNo = invoice, customerName = customer?.name ?: customerName?.trim().orEmpty(), customerPhone = customer?.phone,
                     warehouseId = warehouseId, date = now, subtotal = subtotal, discount = disc, total = subtotal - disc,
                     totalCost = lines.sumOf { it.quantity * (products[it.productId]?.costPrice ?: 0.0) }, note = note.nb(),
                     customerId = customer?.id,
@@ -383,6 +383,8 @@ class StockRepository(
 
     /** Customers with their outstanding balance (Premium "Customers" screen). */
     fun customersWithDue(query: String = "") = catalog.customersWithDue(query.trim())
+    fun customer(id: Long) = catalog.customerFlow(id)
+    fun salesOfCustomer(id: Long) = tx.salesOfCustomer(id)
 
     /** Adds or edits a customer; returns its id (the new sale can pick it right away). Phone numbers are unique. */
     suspend fun saveCustomer(id: Long?, name: String, phone: String?, email: String? = null, address: String? = null, note: String? = null): Long {

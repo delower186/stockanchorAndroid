@@ -1,5 +1,10 @@
 package com.sandalia.stockanchor.ui.screens
 
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.height
+import com.sandalia.stockanchor.ui.components.PaymentStatusChip
+import com.sandalia.stockanchor.data.local.SaleStatus
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -317,7 +322,7 @@ fun SuppliersScreen(onBack: () -> Unit) {
  * Anyone who can sell may add a customer (as at the till); editing and deleting need sales.manage, like the server.
  */
 @Composable
-fun CustomersScreen(onBack: () -> Unit) {
+fun CustomersScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
     val container = LocalContainer.current
     val session by container.session.state.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
@@ -349,7 +354,7 @@ fun CustomersScreen(onBack: () -> Unit) {
                 Text(str(R.string.no_customers_found), Modifier.padding(vertical = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(customers, key = { it.id }) { c ->
-                AppCard(Modifier.fillMaxWidth()) {
+                AppCard(Modifier.fillMaxWidth(), onClick = { onOpen(c.id) }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         InitialAvatar(c.name, MaterialTheme.colorScheme.secondary)
                         Spacer(Modifier.width(12.dp))
@@ -404,5 +409,71 @@ fun CustomersScreen(onBack: () -> Unit) {
     deleting?.let { c ->
         ConfirmDialog(str(R.string.delete_x, c.name), str(R.string.past_sales_keep_customer),
             onConfirm = { runner.run(str(R.string.customer_deleted)) { container.repo.deleteCustomer(c.id) } }, onDismiss = { deleting = null })
+    }
+}
+
+/** One customer: contact details, totals, and each of their invoices with what was paid and what is still due. */
+@Composable
+fun CustomerScreen(customerId: Long, onBack: () -> Unit, onInvoice: (Long) -> Unit) {
+    val container = LocalContainer.current
+    val session by container.session.state.collectAsStateWithLifecycle()
+    val customer by remember(customerId) { container.repo.customer(customerId) }.collectAsStateWithLifecycle(null)
+    val sales by remember(customerId) { container.repo.salesOfCustomer(customerId) }.collectAsStateWithLifecycle(emptyList())
+    val money = { minor: Long -> Fmt.money(session.currency, Money.fromMinor(minor)) }
+
+    ScreenScaffold(customer?.name ?: str(R.string.customer), onBack = onBack) { pad ->
+        if (!session.premiumActive) {
+            LockedFeature(str(R.string.customer_management), str(R.string.customer_management_text), Modifier.padding(pad))
+            return@ScreenScaffold
+        }
+        val active = sales.filter { it.status != SaleStatus.CANCELLED }
+        LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                AppCard(Modifier.fillMaxWidth()) {
+                    customer?.let { c ->
+                        listOfNotNull(c.phone, c.email, c.address).forEach {
+                            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    AmountRow(str(R.string.invoices), active.size.toString())
+                    AmountRow(str(R.string.total_sales), Fmt.money(session.currency, active.sumOf { it.total }))
+                    AmountRow(str(R.string.paid), money(active.sumOf { it.amountPaid }))
+                    AmountRow(str(R.string.due), money(active.sumOf { it.amountDue }), emphasis = active.any { it.amountDue > 0 })
+                }
+            }
+            if (sales.isEmpty()) item {
+                Text(str(R.string.no_invoices_for_customer), Modifier.padding(vertical = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items(sales, key = { it.id }) { s ->
+                val cancelled = s.status == SaleStatus.CANCELLED
+                AppCard(Modifier.fillMaxWidth(), onClick = { onInvoice(s.id) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(s.invoiceNo, style = MaterialTheme.typography.titleSmall)
+                            Text(Fmt.dateTime(s.date), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (cancelled) Text(str(R.string.cancelled), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+                        else PaymentStatusChip(s)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    AmountRow(str(R.string.total), Fmt.money(session.currency, s.total), strike = cancelled)
+                    if (!cancelled) {
+                        AmountRow(str(R.string.paid), money(s.amountPaid))
+                        AmountRow(str(R.string.due), money(s.amountDue), emphasis = s.amountDue > 0)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AmountRow(label: String, value: String, emphasis: Boolean = false, strike: Boolean = false) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+            color = if (emphasis) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            textDecoration = if (strike) TextDecoration.LineThrough else null)
     }
 }

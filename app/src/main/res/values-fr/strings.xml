@@ -708,4 +708,9 @@
     <string name="customer_saved">Client enregistré</string>
     <string name="customer_deleted">Client supprimé</string>
     <string name="past_sales_keep_customer">Les ventes passées conservent le nom et le téléphone du client sur leurs factures.</string>
+    <string name="invoices">Factures</string>
+    <string name="total_sales">Ventes totales</string>
+    <string name="name_on_invoice_optional">Nom du client (facultatif)</string>
+    <string name="name_on_invoice_hint">Imprimé sur cette facture uniquement. Enregistrer des clients et suivre ce qu’ils doivent fait partie de Premium.</string>
+    <string name="no_invoices_for_customer">Aucune facture pour ce client pour l’instant.</string>
 </resources>

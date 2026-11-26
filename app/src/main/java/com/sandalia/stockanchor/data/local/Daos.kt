@@ -75,6 +75,7 @@ interface CatalogDao {
 
     @Query("SELECT * FROM customers") suspend fun allCustomers(): List<CustomerEntity>
     @Query("SELECT * FROM customers WHERE id = :id") suspend fun customer(id: Long): CustomerEntity?
+    @Query("SELECT * FROM customers WHERE id = :id") fun customerFlow(id: Long): Flow<CustomerEntity?>
     @Query("SELECT * FROM customers WHERE phone = :phone LIMIT 1") suspend fun customerByPhone(phone: String): CustomerEntity?
     @Upsert suspend fun upsertCustomer(c: CustomerEntity): Long
     @Upsert suspend fun upsertCustomers(c: List<CustomerEntity>)
@@ -199,6 +200,8 @@ interface TxDao {
     fun sales(query: String, from: Long, to: Long, limit: Int, paymentStatus: String? = null): Flow<List<SaleEntity>>
 
     @Query("SELECT * FROM sales WHERE id = :id") fun saleFlow(id: Long): Flow<SaleEntity?>
+    /** A customer's invoices, newest first (cancelled ones included, shown as such). */
+    @Query("SELECT * FROM sales WHERE customerId = :customerId ORDER BY date DESC") fun salesOfCustomer(customerId: Long): Flow<List<SaleEntity>>
     @Query("SELECT * FROM sales WHERE id = :id") suspend fun sale(id: Long): SaleEntity?
     @Query("SELECT * FROM sale_items WHERE saleId = :saleId") fun saleItemsFlow(saleId: Long): Flow<List<SaleItemEntity>>
     @Query("SELECT * FROM sale_items WHERE saleId = :saleId") suspend fun saleItems(saleId: Long): List<SaleItemEntity>
