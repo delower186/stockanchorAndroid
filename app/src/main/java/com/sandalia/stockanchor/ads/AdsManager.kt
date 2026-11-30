@@ -1,5 +1,8 @@
 package com.sandalia.stockanchor.ads
 
+import kotlinx.coroutines.flow.map
+import com.sandalia.stockanchor.domain.UserActions
+import android.app.Application
 import android.app.Activity
 import android.content.Context
 import com.google.android.gms.ads.MobileAds
@@ -24,8 +27,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * isn't even started. Google's consent form (UMP: GDPR / TCF, US states) is asked first, and ads are only requested
  * once [ConsentInformation.canRequestAds] says so. The app works the same when ads can't load.
  */
-class AdsManager(context: Context, session: SessionStore, removeAds: RemoveAdsManager, private val scope: CoroutineScope) {
-    private val app = context.applicationContext
+class AdsManager(context: Context, session: SessionStore, removeAds: RemoveAdsManager, actions: UserActions, private val scope: CoroutineScope) {
+    private val app = context.applicationContext as Application
     private val consent: ConsentInformation = UserMessagingPlatform.getConsentInformation(app)
     private val sdkStarted = AtomicBoolean(false)
 
@@ -34,12 +37,23 @@ class AdsManager(context: Context, session: SessionStore, removeAds: RemoveAdsMa
     /** Show a "Privacy & ad settings" button (required by Google where the consent form applies). */
     val privacyOptionsRequired: StateFlow<Boolean> = _privacyOptionsRequired
 
-    /** True when a banner may be shown right now. */
-    val showAds: StateFlow<Boolean> = combine(session.state, removeAds.entitled, canRequestAds) { s, removed, allowed ->
-        BuildConfig.ADMOB_BANNER_ID.isNotBlank() && !s.premiumActive && !removed && allowed
+    /**
+     * Any ad may be requested: Basic plan, no Remove Ads, and consent resolved in a way that allows ads. Checked
+     * before every request and again before every interstitial is shown.
+     */
+    val adsAllowed: StateFlow<Boolean> = combine(session.state, removeAds.entitled, canRequestAds) { s, removed, allowed ->
+        !s.premiumActive && !removed && allowed
     }.stateIn(scope, SharingStarted.Eagerly, false)
 
+    /** True when a banner may be shown right now. */
+    val showAds: StateFlow<Boolean> = adsAllowed.map { it && BuildConfig.ADMOB_BANNER_ID.isNotBlank() }
+        .stateIn(scope, SharingStarted.Eagerly, false)
+
+    /** Full-screen ads at natural breaks, frequency-capped (see InterstitialAds and AdFrequency). */
+    val interstitials = InterstitialAds(app, session, actions, adsAllowed, ::startSdk, scope)
+
     init {
+        // The SDK starts only when some ad can actually be requested (never for Premium or after Remove Ads).
         scope.launch { showAds.collect { if (it) startSdk() } }
     }
 

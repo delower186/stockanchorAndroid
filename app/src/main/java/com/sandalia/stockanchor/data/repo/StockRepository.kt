@@ -1,5 +1,7 @@
 package com.sandalia.stockanchor.data.repo
 
+import com.sandalia.stockanchor.domain.UserActions
+import com.sandalia.stockanchor.domain.UserAction
 import com.sandalia.stockanchor.util.Analytics
 import com.sandalia.stockanchor.R
 import com.sandalia.stockanchor.util.str
@@ -72,6 +74,8 @@ class StockRepository(
     private val api: ApiClient,
     private val session: SessionStore,
     private val sync: SyncManager,
+    /** Announces saved core actions (onboarding and the ad frequency rules listen); never blocks or fails a save. */
+    private val actions: UserActions = UserActions(),
 ) {
     private val catalog = db.catalog()
     private val tx = db.tx()
@@ -199,6 +203,7 @@ class StockRepository(
                 clean.costPrice, clean.salePrice, clean.lowStockThreshold, clean.description,
             )
             api.call { if (p.id == 0L) createProduct(body) else updateProduct(p.id, body) }
+            if (p.id == 0L) actions.completed(UserAction.PRODUCT_ADDED)
             sync.pull()
             return
         }
@@ -211,6 +216,7 @@ class StockRepository(
             if (other != null && other.id != p.id) throw UserFacingException(str(R.string.sku_is_already_used_by_x, other.name))
         }
         catalog.upsertProduct(clean)
+        if (p.id == 0L) actions.completed(UserAction.PRODUCT_ADDED)
     }
 
     suspend fun deleteProduct(id: Long) {
@@ -231,6 +237,7 @@ class StockRepository(
                 createPurchase(PurchaseRequest(warehouseId, supplierId, note.nb(), updateCost,
                     lines.map { LineRequest(it.productId, it.quantity, unitCost = it.unitAmount) }))
             }
+            actions.completed(UserAction.PURCHASE)
             sync.pull()
             return
         }
@@ -247,6 +254,7 @@ class StockRepository(
                 if (updateCost) catalog.updateCost(it.productId, it.unitAmount)
             }
         }
+        actions.completed(UserAction.PURCHASE)
     }
 
     // ------------------------------------------------------------------ sale
@@ -267,10 +275,11 @@ class StockRepository(
                 createSale(SaleRequest(customerId, warehouseId, discount, note.nb(),
                     lines.map { LineRequest(it.productId, it.quantity, unitPrice = it.unitAmount) }, payments.map { it.toRequest() }))
             }
+            actions.completed(UserAction.SALE)
             sync.pull()
             return created.id
         }
-        return db.withTransaction {
+        val newSaleId = db.withTransaction {
             val now = System.currentTimeMillis()
             val invoice = "INV-${stamp()}-${(tx.saleCount() + 1).toString().padStart(5, '0')}"
             val disc = discount.coerceIn(0.0, subtotal)
@@ -293,6 +302,8 @@ class StockRepository(
             recalculate(saleId)
             saleId
         }
+        actions.completed(UserAction.SALE)
+        return newSaleId
     }
 
     // ------------------------------------------------------------------ payments after the sale
@@ -308,6 +319,7 @@ class StockRepository(
             tx.insertPayments(listOf(draft.toEntity(saleId)))
             recalculate(saleId)
         }
+        actions.completed(UserAction.PAYMENT)
         Analytics.log(Analytics.Event.PAYMENT_RECORDED, "payment_method" to draft.method.key)
     }
 
@@ -422,6 +434,7 @@ class StockRepository(
         if (fromId == toId) throw UserFacingException(str(R.string.choose_two_different_warehouses))
         if (quantity <= 0) throw UserFacingException(str(R.string.quantity_must_be_greater_than_zero))
         api.call { createTransfer(TransferRequest(productId, fromId, toId, quantity, note.nb())) }
+        actions.completed(UserAction.TRANSFER)
         sync.pull()
     }
 

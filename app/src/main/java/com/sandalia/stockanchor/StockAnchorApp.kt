@@ -1,5 +1,7 @@
 package com.sandalia.stockanchor
 
+import com.sandalia.stockanchor.domain.UserActions
+import com.sandalia.stockanchor.domain.UserAction
 import android.app.Application
 import com.sandalia.stockanchor.ads.AdsManager
 import com.sandalia.stockanchor.ads.RemoveAdsManager
@@ -25,11 +27,19 @@ class AppContainer(val app: Application) {
     val db = AppDatabase.build(app)
     val api = ApiClient(session)
     val sync = SyncManager(db, api, session)
-    val repo = StockRepository(db, api, session, sync)
+    /** Saved core actions: onboarding is complete after the first sale; the ad frequency rules count them. */
+    val actions = UserActions()
+    val repo = StockRepository(db, api, session, sync, actions)
     val account = AccountManager(api, session, sync)
     val billing = BillingManager(app, session, appScope)
     val removeAds = RemoveAdsManager(app, api, appScope)
-    val ads = AdsManager(app, session, removeAds, appScope)
+    val ads = AdsManager(app, session, removeAds, actions, appScope)
+
+    init {
+        appScope.launch {
+            actions.events.collect { if (it == UserAction.SALE && !session.current.onboarded) session.setOnboarded() }
+        }
+    }
 
     /** Asks the server which Play subscription to sell. Offline, the last known one stays in use. */
     fun syncSubscriptionProduct() {

@@ -70,7 +70,6 @@ import com.sandalia.stockanchor.data.local.PeriodTotals
 import com.sandalia.stockanchor.data.local.ProductWithStock
 import com.sandalia.stockanchor.data.local.StockTotals
 import com.sandalia.stockanchor.ui.components.AppCard
-import com.sandalia.stockanchor.ui.components.BannerAd
 import com.sandalia.stockanchor.ui.components.BarChart
 import com.sandalia.stockanchor.ui.components.LocalContainer
 import com.sandalia.stockanchor.ui.components.LocalOpenPaywall
@@ -291,7 +290,6 @@ fun DashboardScreen(nav: NavHostController) {
                 }
             }
         }
-        item { BannerAd(Modifier.padding(top = 8.dp)) }
     }
 }
 

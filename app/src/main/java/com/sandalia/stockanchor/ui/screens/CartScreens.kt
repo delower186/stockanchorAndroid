@@ -130,6 +130,8 @@ fun SellScreen(onDone: (Long) -> Unit, nav: NavHostController) {
     val session by container.session.state.collectAsStateWithLifecycle()
     val warehouses by container.repo.warehouses().collectAsStateWithLifecycle(emptyList())
     val vm: CartViewModel = viewModel(key = "sell")
+    // The first item in the cart means a new task has begun (ends any pause after the last sale or purchase).
+    LaunchedEffect(vm.lines.isEmpty()) { if (vm.lines.isNotEmpty()) container.actions.taskStarted() }
     val runner = rememberRunner()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -334,6 +336,8 @@ fun PurchaseScreen(onBack: () -> Unit) {
     val warehouses by container.repo.warehouses().collectAsStateWithLifecycle(emptyList())
     val suppliers by container.repo.suppliers().collectAsStateWithLifecycle(emptyList())
     val vm: CartViewModel = viewModel(key = "purchase")
+    // The first item in the cart means a new task has begun (ends any pause after the last sale or purchase).
+    LaunchedEffect(vm.lines.isEmpty()) { if (vm.lines.isNotEmpty()) container.actions.taskStarted() }
     val runner = rememberRunner()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current

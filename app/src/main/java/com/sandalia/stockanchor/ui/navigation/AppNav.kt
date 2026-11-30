@@ -1,5 +1,8 @@
 package com.sandalia.stockanchor.ui.navigation
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.Column
+import com.sandalia.stockanchor.ui.components.AnchoredBanner
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
 import com.sandalia.stockanchor.util.Analytics
@@ -135,6 +138,9 @@ private val tabs = listOf(
     Tab(Routes.MORE, R.string.more, Icons.Outlined.Apps, Icons.Filled.Apps),
 )
 
+/** Screens with a banner: low-risk browsing only. */
+private val BANNER_ROUTES = setOf(Routes.DASHBOARD, Routes.PRODUCTS, Routes.CATEGORIES)
+
 @Composable
 fun AppNav(startRoute: String?, onStartRouteConsumed: () -> Unit) {
     val nav = rememberNavController()
@@ -145,7 +151,11 @@ fun AppNav(startRoute: String?, onStartRouteConsumed: () -> Unit) {
     val visibleTabs = tabs.filter { it.route != Routes.SELL || session.can(Perm.SALES_CREATE) }
     val showBar = tabs.any { it.route == current }
     // Analytics: which screen was opened, by its fixed route name only ("sale/{id}" → "sale"), never ids or arguments.
+    val adsActivity = androidx.activity.compose.LocalActivity.current
+    val ads = LocalContainer.current.ads
     LaunchedEffect(current) {
+        // A natural break (after a saved sale or purchase) may end with a full-screen ad on a list screen.
+        ads.interstitials.onScreen(current, adsActivity) { nav.currentDestination?.route }
         current?.substringBefore('/')?.substringBefore('?')?.takeIf { it.isNotBlank() }
             ?.let { Analytics.log(Analytics.Event.FEATURE_USED, "feature" to it) }
     }
@@ -166,6 +176,10 @@ fun AppNav(startRoute: String?, onStartRouteConsumed: () -> Unit) {
             modifier = Modifier.background(MaterialTheme.colorScheme.background)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
             bottomBar = {
+                // The banner sits in its own strip above the tab bar on browsing screens only (never on forms,
+                // payments, invoices, stock counts, import/export or account screens).
+                Column {
+                    if (current in BANNER_ROUTES) AnchoredBanner(if (showBar) Modifier else Modifier.navigationBarsPadding())
                 if (showBar) NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                     visibleTabs.forEach { tab ->
                         val selected = current == tab.route
@@ -181,6 +195,7 @@ fun AppNav(startRoute: String?, onStartRouteConsumed: () -> Unit) {
                             ),
                         )
                     }
+                }
                 }
             },
             containerColor = MaterialTheme.colorScheme.background,

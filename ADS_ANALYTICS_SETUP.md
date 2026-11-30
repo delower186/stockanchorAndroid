@@ -3,23 +3,47 @@
 The code is complete. It needs a few values only you can supply. Until you add them, the app still builds and runs:
 debug builds show Google's **test** ads, release builds show **no ads**, and no analytics are sent.
 
-## 1. AdMob (banner ads, Basic plan only)
+## 1. AdMob (Basic plan only: adaptive banners and capped interstitials)
 
-1. Create the app in the [AdMob console](https://apps.admob.com) and add one **Banner** ad unit.
-2. Put both IDs in `~/.gradle/gradle.properties` (never commit them):
+1. Create the app in the [AdMob console](https://apps.admob.com) and add one **Banner** and one **Interstitial** ad unit.
+2. Put the IDs in `~/.gradle/gradle.properties` (never commit them):
    ```properties
    ADMOB_APP_ID=ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY
    ADMOB_BANNER_ID=ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ
+   ADMOB_INTERSTITIAL_ID=ca-app-pub-XXXXXXXXXXXXXXXX/WWWWWWWWWW
    ```
-   Release builds use them. Debug builds always use Google's test IDs, so never tap live ads while testing.
-   A banner ID without the app ID fails the build on purpose.
+   - Release builds use them; leave one out and that ad type is off.
+   - Debug builds always use Google's test IDs, so never tap live ads while testing.
+   - The build stops on purpose if an ad unit is set without the app ID, or if these properties hold Google's test
+     IDs. For a deliberate test build, add `-PallowTestAdsInRelease=true`.
 3. In AdMob, go to **Privacy & messaging** and publish a **GDPR** message (and a **US states** message if you serve the US).
    The app shows it through Google's UMP SDK on launch, requests ads only after consent, and offers
    **Settings → Ads & privacy → Privacy & ad settings** wherever Google requires it.
 4. Add `app-ads.txt` to your developer website, as AdMob shows you.
 
-Where ads appear: the bottom of the Dashboard, Products and Sales lists, labelled "Advertisement".
-They never appear for Premium, after Remove Ads, without consent, or while selling, invoicing or paying.
+### Where ads appear
+
+- **Banner:** one anchored adaptive banner in its own strip above the bottom tab bar, labelled "Advertisement", on
+  **Dashboard, Products and Categories** only. Its height is reserved before it loads; it closes when no ad comes.
+- **Interstitial:** only after a **sale or purchase was saved**, when the user next lands on Dashboard, Products,
+  Sales or Purchases. It shows only if one is already loaded and nothing is open (dialog, menu, keyboard).
+  Starting another task first (for example another sale) cancels it.
+- **Never:** on launch or exit, during onboarding, on forms (sale, purchase, product, customer, supplier, stock count,
+  payment), invoices, import/export or account screens, for Premium, after Remove Ads, or without consent.
+- Ad requests carry no app data: no customers, suppliers, products, sales or payments.
+
+### Interstitial limits (`app/src/main/java/com/sandalia/stockanchor/ads/InterstitialPolicy.kt`)
+
+| Rule | Value |
+|---|---|
+| Onboarding | complete after the first saved sale |
+| Completed actions before the first interstitial | 5 (saved sale, purchase, payment, new product, transfer) |
+| Time between interstitials | 3 minutes (monotonic clock; survives restarts and reboots) |
+| Interstitials per session | 3 |
+| New session | after 30 minutes in the background, or a reboot |
+| App-open / app-exit ads | none |
+
+Only an impression the SDK confirms counts. Raising any of these needs the product owner's approval.
 
 ## 2. Remove Ads (one-time purchase)
 

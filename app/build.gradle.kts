@@ -26,14 +26,24 @@ if (file("google-services.json").exists() || file("src/debug/google-services.jso
 }
 
 // AdMob IDs. Debug builds always use Google's test IDs (never live ads while testing). For release, put the real IDs
-// in ~/.gradle/gradle.properties or pass -P: ADMOB_APP_ID=ca-app-pub-…~…  ADMOB_BANNER_ID=ca-app-pub-…/…
-// Without ADMOB_BANNER_ID a release build shows no ads.
-val admobTestAppId = "ca-app-pub-3940256099942544~3347511713"
-val admobTestBannerId = "ca-app-pub-3940256099942544/9214589741"
-val admobAppId = (findProperty("ADMOB_APP_ID") as String?) ?: admobTestAppId
+// in ~/.gradle/gradle.properties or pass -P (see ADS_ANALYTICS_SETUP.md):
+//   ADMOB_APP_ID=ca-app-pub-…~…  ADMOB_BANNER_ID=ca-app-pub-…/…  ADMOB_INTERSTITIAL_ID=ca-app-pub-…/…
+// A release build without an ad unit ID shows no ads of that kind; without any, it never starts the ads SDK.
+val admobTestPublisher = "3940256099942544"
+val admobTestAppId = "ca-app-pub-$admobTestPublisher~3347511713"
+val admobTestBannerId = "ca-app-pub-$admobTestPublisher/9214589741"
+val admobTestInterstitialId = "ca-app-pub-$admobTestPublisher/1033173712"
+val admobAppIdProperty = (findProperty("ADMOB_APP_ID") as String?).orEmpty()
 val admobBannerId = (findProperty("ADMOB_BANNER_ID") as String?).orEmpty()
-check(admobBannerId.isEmpty() || findProperty("ADMOB_APP_ID") != null) {
-    "ADMOB_BANNER_ID is set but ADMOB_APP_ID isn't: a real ad unit needs its real AdMob app ID."
+val admobInterstitialId = (findProperty("ADMOB_INTERSTITIAL_ID") as String?).orEmpty()
+// The manifest always needs an app ID; Google's test one is harmless while no ad unit is configured (no SDK start).
+val admobAppId = admobAppIdProperty.ifEmpty { admobTestAppId }
+check(admobBannerId.isEmpty() && admobInterstitialId.isEmpty() || admobAppIdProperty.isNotEmpty()) {
+    "An AdMob ad unit ID is set but ADMOB_APP_ID isn't: real ad units need their real AdMob app ID."
+}
+// Release builds can't ship Google's test IDs by accident (-PallowTestAdsInRelease=true for a deliberate test build).
+check(findProperty("allowTestAdsInRelease") == "true" || listOf(admobAppIdProperty, admobBannerId, admobInterstitialId).none { admobTestPublisher in it }) {
+    "ADMOB_* properties contain Google's test IDs. Use your own AdMob IDs (or -PallowTestAdsInRelease=true for a test build)."
 }
 
 android {
@@ -86,6 +96,7 @@ android {
             manifestPlaceholders["usesCleartextTraffic"] = "true"
             manifestPlaceholders["admobAppId"] = admobTestAppId
             buildConfigField("String", "ADMOB_BANNER_ID", "\"$admobTestBannerId\"")
+            buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"$admobTestInterstitialId\"")
             // Debug builds send analytics only when built with -PanalyticsInDebug=true (for DebugView checks)
             buildConfigField("boolean", "ANALYTICS_ENABLED", (findProperty("analyticsInDebug") == "true").toString())
         }
@@ -100,6 +111,7 @@ android {
             manifestPlaceholders["usesCleartextTraffic"] = "false"
             manifestPlaceholders["admobAppId"] = admobAppId
             buildConfigField("String", "ADMOB_BANNER_ID", "\"$admobBannerId\"")
+            buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"$admobInterstitialId\"")
             buildConfigField("boolean", "ANALYTICS_ENABLED", "true")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
