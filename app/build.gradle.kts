@@ -21,7 +21,9 @@ val keystoreProps = Properties().apply {
 //   app/google-services.json        production project (release builds)
 //   app/src/debug/google-services.json  optional separate test project, so debug events never reach production data
 // Without it the app builds and runs normally and sends no analytics.
-if (file("google-services.json").exists() || file("src/debug/google-services.json").exists()) {
+// Not for -PsideBySide=true test installs: their package (.test) isn't registered in Firebase, and their events
+// must not reach the real project anyway.
+if ((file("google-services.json").exists() || file("src/debug/google-services.json").exists()) && findProperty("sideBySide") != "true") {
     apply(plugin = "com.google.gms.google-services")
 }
 

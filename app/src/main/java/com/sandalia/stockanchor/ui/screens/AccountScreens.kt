@@ -503,9 +503,10 @@ fun AccountScreen(mode: String, nav: NavHostController) {
     var tab by rememberSaveable { mutableStateOf(if (paid) 0 else 1) }
     var name by rememberSaveable { mutableStateOf("") }
     var company by rememberSaveable { mutableStateOf(container.session.current.companyName.takeIf { it != "My Business" }.orEmpty()) }
-    // Default from the app language; picking another one makes it the user's choice.
-    val languageCurrency = remember { Currencies.defaultForLanguage(I18n.resolved(container.app)) }
-    var currency by rememberSaveable { mutableStateOf(languageCurrency) }
+    // Starts from the currency this phone already uses, so a currency the user picked stays theirs (and an automatic
+    // one stays automatic); picking another one here makes it the user's choice.
+    val deviceCurrency = remember { container.session.current.let { it.currencyCode to it.currencySource } }
+    var currency by rememberSaveable { mutableStateOf(deviceCurrency.first) }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var notPremium by remember { mutableStateOf(false) }
@@ -640,7 +641,7 @@ fun AccountScreen(mode: String, nav: NavHostController) {
                 runner.run {
                     try {
                         container.account.register(name, address, password, company, currency, code,
-                            if (currency == languageCurrency) Currencies.SOURCE_AUTO else Currencies.SOURCE_USER)
+                            if (currency == deviceCurrency.first) deviceCurrency.second else Currencies.SOURCE_USER)
                         codeSentTo = null
                     } catch (e: ApiException) {
                         if (e.code == "premium_required") purchaseNoLongerActive() else codeError = e.message
