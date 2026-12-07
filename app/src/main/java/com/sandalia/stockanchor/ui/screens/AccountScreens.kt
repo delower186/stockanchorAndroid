@@ -887,7 +887,7 @@ fun SettingsScreen(nav: NavHostController) {
                 }
                 DropdownField(
                     str(R.string.language), I18n.LANGUAGES.map { it.first }, currentLanguage,
-                    { tag -> I18n.LANGUAGES.first { it.first == tag }.second ?: str(R.string.language_auto_x, I18n.nameOf(I18n.automatic(activity))) },
+                    { tag -> if (tag.isBlank()) str(R.string.language_auto_x, I18n.nameOf(I18n.automatic(activity))) else I18n.nameOf(tag) },   // never crash on a code the list doesn't know
                     { tag ->
                         if (tag != null && tag != currentLanguage) {
                             // An automatic currency follows the new language; a currency the user picked is kept.

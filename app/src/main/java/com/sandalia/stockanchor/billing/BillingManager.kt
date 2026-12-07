@@ -35,16 +35,21 @@ import kotlinx.coroutines.flow.first
 /** One purchasable base plan of the Premium subscription. */
 data class PlanOffer(
     val planId: String,
-    val title: String,
     val price: String,
     val billingPeriod: String,
     val offerToken: String?,
     val details: ProductDetails?,
-    /** e.g. "Free trial 1 month" when the offer has a free phase */
-    val trial: String? = null,
+    /** Length of the free phase as Google Play gives it (ISO 8601, e.g. "P1M"), when the offer has one */
+    val trialIso: String? = null,
+) {
+    // Worded when read, not when the plans were loaded: the offers outlive a change of app language.
+    /** "Monthly" / "Yearly" */
+    val title: String get() = if (planId == BuildConfig.PLAN_YEARLY) str(R.string.yearly) else str(R.string.monthly)
     /** Length of the free phase, e.g. "1 month", for the terms shown before subscribing */
-    val trialPeriod: String? = null,
-)
+    val trialPeriod: String? get() = trialIso?.let { BillingManager.periodLabel(it) }
+    /** e.g. "Free trial 1 month" when the offer has a free phase */
+    val trial: String? get() = trialPeriod?.let { str(R.string.free_trial_x, it) }
+}
 
 sealed interface PurchaseEvent {
     data class Success(val token: String, val planId: String?) : PurchaseEvent
@@ -178,13 +183,11 @@ class BillingManager(context: Context, private val session: SessionStore, privat
                 val free = phases.firstOrNull { it.priceAmountMicros == 0L }
                 PlanOffer(
                     planId = planId,
-                    title = if (planId == BuildConfig.PLAN_YEARLY) str(R.string.yearly) else str(R.string.monthly),
                     price = recurring.formattedPrice,
                     billingPeriod = recurring.billingPeriod,
                     offerToken = offer.offerToken,
                     details = details,
-                    trial = free?.let { str(R.string.free_trial_x, periodLabel(it.billingPeriod)) },
-                    trialPeriod = free?.let { periodLabel(it.billingPeriod) },
+                    trialIso = free?.billingPeriod,
                 )
             }
             .sortedBy { if (it.planId == BuildConfig.PLAN_MONTHLY) 0 else 1 }
@@ -303,8 +306,8 @@ class BillingManager(context: Context, private val session: SessionStore, privat
     }
 
     private fun fallbackOffers() = listOf(
-        PlanOffer(BuildConfig.PLAN_MONTHLY, str(R.string.monthly), "—", "P1M", null, null),
-        PlanOffer(BuildConfig.PLAN_YEARLY, str(R.string.yearly), "—", "P1Y", null, null),
+        PlanOffer(BuildConfig.PLAN_MONTHLY, "—", "P1M", null, null),
+        PlanOffer(BuildConfig.PLAN_YEARLY, "—", "P1Y", null, null),
     )
 
     companion object {
