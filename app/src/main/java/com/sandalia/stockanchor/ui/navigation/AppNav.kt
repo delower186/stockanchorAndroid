@@ -1,5 +1,11 @@
 package com.sandalia.stockanchor.ui.navigation
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.Column
+import com.sandalia.stockanchor.ui.components.AnchoredBanner
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
+import com.sandalia.stockanchor.util.Analytics
 import androidx.annotation.StringRes
 import com.sandalia.stockanchor.R
 import com.sandalia.stockanchor.util.str
@@ -75,6 +81,8 @@ import com.sandalia.stockanchor.ui.screens.SellScreen
 import com.sandalia.stockanchor.ui.screens.SettingsScreen
 import com.sandalia.stockanchor.ui.screens.SubscriptionScreen
 import com.sandalia.stockanchor.ui.screens.SuppliersScreen
+import com.sandalia.stockanchor.ui.screens.CustomersScreen
+import com.sandalia.stockanchor.ui.screens.CustomerScreen
 import com.sandalia.stockanchor.ui.screens.TeamScreen
 import com.sandalia.stockanchor.ui.screens.TransfersScreen
 import com.sandalia.stockanchor.ui.screens.WarehousesScreen
@@ -90,6 +98,8 @@ object Routes {
     const val CATEGORIES = "categories"
     const val WAREHOUSES = "warehouses"
     const val SUPPLIERS = "suppliers"
+    const val CUSTOMERS = "customers"
+    const val CUSTOMER = "customer/{id}"
     const val PURCHASE = "purchase"
     const val PURCHASES = "purchases"
     const val INVOICE = "invoice/{id}"
@@ -108,6 +118,7 @@ object Routes {
     fun productEdit(id: Long = 0) = "product_edit/$id"
     fun product(id: Long) = "product/$id"
     fun invoice(id: Long) = "invoice/$id"
+    fun customer(id: Long) = "customer/$id"
     fun movements(productId: Long? = null) = "movements?productId=${productId ?: -1}"
     /** mode: "upgrade" (after a purchase or promo code: create an account or sign in) or "login" (sign in only) */
     fun account(mode: String) = "account?mode=$mode"
@@ -127,6 +138,9 @@ private val tabs = listOf(
     Tab(Routes.MORE, R.string.more, Icons.Outlined.Apps, Icons.Filled.Apps),
 )
 
+/** Screens with a banner: low-risk browsing only. */
+private val BANNER_ROUTES = setOf(Routes.DASHBOARD, Routes.PRODUCTS, Routes.CATEGORIES)
+
 @Composable
 fun AppNav(startRoute: String?, onStartRouteConsumed: () -> Unit) {
     val nav = rememberNavController()
@@ -136,9 +150,20 @@ fun AppNav(startRoute: String?, onStartRouteConsumed: () -> Unit) {
     // Members without sales.create don't get the Sell tab.
     val visibleTabs = tabs.filter { it.route != Routes.SELL || session.can(Perm.SALES_CREATE) }
     val showBar = tabs.any { it.route == current }
+    // Analytics: which screen was opened, by its fixed route name only ("sale/{id}" → "sale"), never ids or arguments.
+    val adsActivity = androidx.activity.compose.LocalActivity.current
+    val ads = LocalContainer.current.ads
+    LaunchedEffect(current) {
+        // A natural break (after a saved sale or purchase) may end with a full-screen ad on a list screen.
+        ads.interstitials.onScreen(current, adsActivity) { nav.currentDestination?.route }
+        current?.substringBefore('/')?.substringBefore('?')?.takeIf { it.isNotBlank() }
+            ?.let { Analytics.log(Analytics.Event.FEATURE_USED, "feature" to it) }
+    }
 
     LaunchedEffect(startRoute) {
         if (startRoute != null) {
+            // The NavHost below sets the graph on its first composition; navigating earlier crashes.
+            snapshotFlow { nav.currentBackStackEntry }.first { it != null }
             // Dashboard means "leave whatever flow is open" (e.g. after the session ended), not a push on top of it.
             if (startRoute == Routes.DASHBOARD) nav.goHome() else nav.navigate(startRoute)
             onStartRouteConsumed()
@@ -151,6 +176,10 @@ fun AppNav(startRoute: String?, onStartRouteConsumed: () -> Unit) {
             modifier = Modifier.background(MaterialTheme.colorScheme.background)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
             bottomBar = {
+                // The banner sits in its own strip above the tab bar on browsing screens only (never on forms,
+                // payments, invoices, stock counts, import/export or account screens).
+                Column {
+                    if (current in BANNER_ROUTES) AnchoredBanner(if (showBar) Modifier else Modifier.navigationBarsPadding())
                 if (showBar) NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                     visibleTabs.forEach { tab ->
                         val selected = current == tab.route
@@ -166,6 +195,7 @@ fun AppNav(startRoute: String?, onStartRouteConsumed: () -> Unit) {
                             ),
                         )
                     }
+                }
                 }
             },
             containerColor = MaterialTheme.colorScheme.background,
@@ -192,6 +222,10 @@ fun AppNav(startRoute: String?, onStartRouteConsumed: () -> Unit) {
                 composable(Routes.CATEGORIES) { CategoriesScreen(back) }
                 composable(Routes.WAREHOUSES) { WarehousesScreen(back) }
                 composable(Routes.SUPPLIERS) { SuppliersScreen(back) }
+                composable(Routes.CUSTOMERS) { CustomersScreen(back, onOpen = { id -> nav.navigate(Routes.customer(id)) }) }
+                composable(Routes.CUSTOMER, listOf(navArgument("id") { type = NavType.LongType })) {
+                    CustomerScreen(it.arguments?.getLong("id") ?: 0L, back, onInvoice = { id -> nav.navigate(Routes.invoice(id)) })
+                }
                 composable(Routes.PURCHASE) { PurchaseScreen(back) }
                 composable(Routes.PURCHASES) { PurchasesScreen(nav) }
                 composable(Routes.INVOICE, listOf(navArgument("id") { type = NavType.LongType })) {

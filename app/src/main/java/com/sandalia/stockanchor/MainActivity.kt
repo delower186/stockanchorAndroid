@@ -46,7 +46,8 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        startRoute = intent?.getStringExtra(EXTRA_ROUTE)
+        // Only on a fresh start: a recreated activity (rotation, language change) restores its own screens.
+        if (savedInstanceState == null) startRoute = intent?.getStringExtra(EXTRA_ROUTE)
 
         val container = (application as StockAnchorApp).container
 
@@ -59,6 +60,9 @@ class MainActivity : ComponentActivity() {
                 .launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
+        // Google's consent form (ads and analytics) where the law requires it; once per launch.
+        if (savedInstanceState == null) container.ads.gatherConsent(this)
+
         // Keep the cache fresh and the plan status current whenever the app comes to the foreground.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -66,6 +70,13 @@ class MainActivity : ComponentActivity() {
                 if (session.isCloud) {
                     runCatching { container.account.refresh() }
                     runCatching { container.sync.pull() }
+                    // A purchase the first attempt failed to acknowledge would be refunded by Google after 3 days.
+                    if (container.session.current.isPremium) runCatching { container.billing.acknowledgeAll() }
+                } else if (!session.loggedIn && container.session.pendingPurchaseToken() == null) {
+                    // A Premium purchase made on another phone (or before a reinstall) whose account was never created:
+                    // pick it up so the Dashboard can offer to finish, before Google cancels it.
+                    runCatching { container.billing.unclaimedSubscription() }.getOrNull()
+                        ?.let { container.session.setPendingPurchase(it.purchaseToken, null, it.purchaseTime) }
                 } else if (session.loggedIn && !session.isPremium) {
                     // Left by an older version, which kept the sign-in without a plan. Local data stays.
                     if (runCatching { container.account.refresh() }.getOrNull() == false) container.account.discardUnpaidSession()
@@ -79,6 +90,9 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             var showLapsed by remember { mutableStateOf(false) }
 
+            LaunchedEffect(Unit) {
+                container.removeAds.messages.collect { snackbar.showSnackbar(it) }
+            }
             LaunchedEffect(Unit) {
                 container.api.events.collect { event ->
                     val ended = when (event) {

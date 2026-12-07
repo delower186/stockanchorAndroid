@@ -1,5 +1,8 @@
 package com.sandalia.stockanchor.data.repo
 
+import com.sandalia.stockanchor.domain.UserActions
+import com.sandalia.stockanchor.domain.UserAction
+import com.sandalia.stockanchor.util.Analytics
 import com.sandalia.stockanchor.R
 import com.sandalia.stockanchor.util.str
 import androidx.room.withTransaction
@@ -13,6 +16,15 @@ import com.sandalia.stockanchor.data.local.PurchaseEntity
 import com.sandalia.stockanchor.data.local.PurchaseItemEntity
 import com.sandalia.stockanchor.data.local.SaleEntity
 import com.sandalia.stockanchor.data.local.SaleItemEntity
+import com.sandalia.stockanchor.data.local.SalePaymentEntity
+import com.sandalia.stockanchor.data.local.SaleStatus
+import com.sandalia.stockanchor.data.local.CustomerEntity
+import com.sandalia.stockanchor.data.remote.CustomerRequest
+import com.sandalia.stockanchor.data.remote.PaymentRequest
+import com.sandalia.stockanchor.domain.PaymentDraft
+import com.sandalia.stockanchor.util.Dates
+import com.sandalia.stockanchor.util.Money
+import com.sandalia.stockanchor.util.PaymentStatus
 import com.sandalia.stockanchor.data.local.StockEntity
 import com.sandalia.stockanchor.data.local.WarehouseEntity
 import com.sandalia.stockanchor.data.prefs.SessionStore
@@ -62,6 +74,8 @@ class StockRepository(
     private val api: ApiClient,
     private val session: SessionStore,
     private val sync: SyncManager,
+    /** Announces saved core actions (onboarding and the ad frequency rules listen); never blocks or fails a save. */
+    private val actions: UserActions = UserActions(),
 ) {
     private val catalog = db.catalog()
     private val tx = db.tx()
@@ -77,10 +91,12 @@ class StockRepository(
     fun lowStock() = catalog.lowStock()
     fun product(id: Long) = catalog.productFlow(id)
     fun stockForProduct(id: Long) = catalog.stockForProduct(id)
-    fun sales(query: String, from: Long, to: Long, limit: Int = 300) = tx.sales(query.trim(), from, to, limit)
+    fun sales(query: String, from: Long, to: Long, limit: Int = 300, paymentStatus: String? = null) =
+        tx.sales(query.trim(), from, to, limit, paymentStatus)
     fun sale(id: Long) = tx.saleFlow(id)
     fun saleItems(id: Long) = tx.saleItemsFlow(id)
-    fun recentPurchases() = tx.recentPurchases()
+    fun recentPurchases(supplierId: Long? = null) = tx.recentPurchases(supplierId)
+    fun supplierHistory(productId: Long) = catalog.supplierHistory(productId)
     fun recentTransfers() = tx.recentTransfers()
     fun movements(productId: Long?, warehouseId: Long?, type: String?) = tx.movements(productId, warehouseId, type)
     suspend fun findByCode(code: String): ProductEntity? = catalog.productByCode(code.trim())
@@ -187,6 +203,7 @@ class StockRepository(
                 clean.costPrice, clean.salePrice, clean.lowStockThreshold, clean.description,
             )
             api.call { if (p.id == 0L) createProduct(body) else updateProduct(p.id, body) }
+            if (p.id == 0L) actions.completed(UserAction.PRODUCT_ADDED)
             sync.pull()
             return
         }
@@ -199,6 +216,7 @@ class StockRepository(
             if (other != null && other.id != p.id) throw UserFacingException(str(R.string.sku_is_already_used_by_x, other.name))
         }
         catalog.upsertProduct(clean)
+        if (p.id == 0L) actions.completed(UserAction.PRODUCT_ADDED)
     }
 
     suspend fun deleteProduct(id: Long) {
@@ -219,6 +237,7 @@ class StockRepository(
                 createPurchase(PurchaseRequest(warehouseId, supplierId, note.nb(), updateCost,
                     lines.map { LineRequest(it.productId, it.quantity, unitCost = it.unitAmount) }))
             }
+            actions.completed(UserAction.PURCHASE)
             sync.pull()
             return
         }
@@ -235,34 +254,43 @@ class StockRepository(
                 if (updateCost) catalog.updateCost(it.productId, it.unitAmount)
             }
         }
+        actions.completed(UserAction.PURCHASE)
     }
 
     // ------------------------------------------------------------------ sale
-    /** Returns the id of the new sale (for the invoice screen). */
+    /**
+     * Returns the id of the new sale (for the invoice screen). [customerId] null = walk-in. [payments]: received now;
+     * their total can't exceed the sale total, and whatever is left stays due.
+     */
     suspend fun sale(
-        customerName: String, customerPhone: String?, warehouseId: Long, discount: Double, note: String?, lines: List<CartLine>,
+        customerId: Long?, customerName: String?, warehouseId: Long, discount: Double, note: String?, lines: List<CartLine>, payments: List<PaymentDraft>,
     ): Long {
-        if (customerName.isBlank()) throw UserFacingException(str(R.string.customer_name_is_required))
         if (lines.isEmpty()) throw UserFacingException(str(R.string.add_at_least_one_product))
+        val subtotal = lines.sumOf { it.lineTotal }
+        val totalMinor = Money.toMinor(subtotal - discount.coerceIn(0.0, subtotal))
+        checkPayments(payments, totalMinor)
+        logSale(totalMinor, customerId != null, payments)
         if (cloud) {
             val created = api.call {
-                createSale(SaleRequest(customerName.trim(), customerPhone.nb(), warehouseId, discount, note.nb(),
-                    lines.map { LineRequest(it.productId, it.quantity, unitPrice = it.unitAmount) }))
+                createSale(SaleRequest(customerId, warehouseId, discount, note.nb(),
+                    lines.map { LineRequest(it.productId, it.quantity, unitPrice = it.unitAmount) }, payments.map { it.toRequest() }))
             }
+            actions.completed(UserAction.SALE)
             sync.pull()
             return created.id
         }
-        return db.withTransaction {
+        val newSaleId = db.withTransaction {
             val now = System.currentTimeMillis()
             val invoice = "INV-${stamp()}-${(tx.saleCount() + 1).toString().padStart(5, '0')}"
-            val subtotal = lines.sumOf { it.lineTotal }
             val disc = discount.coerceIn(0.0, subtotal)
             val products = lines.associate { it.productId to catalog.product(it.productId) }
+            val customer = customerId?.let { catalog.customer(it) }
             val saleId = tx.insertSale(
                 SaleEntity(
-                    invoiceNo = invoice, customerName = customerName.trim(), customerPhone = customerPhone.nb(),
+                    invoiceNo = invoice, customerName = customer?.name ?: customerName?.trim().orEmpty(), customerPhone = customer?.phone,
                     warehouseId = warehouseId, date = now, subtotal = subtotal, discount = disc, total = subtotal - disc,
                     totalCost = lines.sumOf { it.quantity * (products[it.productId]?.costPrice ?: 0.0) }, note = note.nb(),
+                    customerId = customer?.id,
                 )
             )
             tx.insertSaleItems(lines.map {
@@ -270,8 +298,129 @@ class StockRepository(
                     unitPrice = it.unitAmount, unitCost = products[it.productId]?.costPrice ?: 0.0)
             })
             lines.forEach { applyLocal(it.productId, warehouseId, -it.quantity, "sale", "sale", saleId, invoice, now) }
+            tx.insertPayments(payments.map { it.toEntity(saleId) })
+            recalculate(saleId)
             saleId
         }
+        actions.completed(UserAction.SALE)
+        return newSaleId
+    }
+
+    // ------------------------------------------------------------------ payments after the sale
+    fun payments(saleId: Long) = tx.paymentsFlow(saleId)
+
+    /** Records a later payment (e.g. the customer pays off what is due). */
+    suspend fun addPayment(saleId: Long, draft: PaymentDraft) {
+        if (cloud) {
+            api.call { addPayment(saleId, draft.toRequest()) }; sync.pull()
+        } else db.withTransaction {
+            val sale = openSale(saleId)
+            checkPayments(listOf(draft), sale.amountDue)
+            tx.insertPayments(listOf(draft.toEntity(saleId)))
+            recalculate(saleId)
+        }
+        actions.completed(UserAction.PAYMENT)
+        Analytics.log(Analytics.Event.PAYMENT_RECORDED, "payment_method" to draft.method.key)
+    }
+
+    /** Analytics: only the status, the method kind and whether a customer was picked. No amounts, names or references. */
+    private fun logSale(totalMinor: Long, withCustomer: Boolean, payments: List<PaymentDraft>) {
+        val paid = payments.sumOf { it.amountMinor ?: 0L }
+        val methods = payments.map { it.method.key }.distinct()
+        Analytics.log(Analytics.Event.SALE_CREATED,
+            "payment_status" to PaymentStatus.of(totalMinor, paid),
+            "payment_method" to (methods.singleOrNull() ?: if (methods.isEmpty()) "none" else "mixed"),
+            "with_customer" to withCustomer)
+    }
+
+    /** Corrects a payment; paid / due / status follow. */
+    suspend fun updatePayment(payment: SalePaymentEntity, draft: PaymentDraft) {
+        if (cloud) {
+            api.call { updatePayment(payment.id, draft.toRequest()) }; sync.pull(); return
+        }
+        db.withTransaction {
+            val sale = openSale(payment.saleId)
+            checkPayments(listOf(draft), sale.amountDue + payment.amount)
+            tx.upsertPayment(draft.toEntity(payment.saleId).copy(id = payment.id, userName = payment.userName))
+            recalculate(payment.saleId)
+        }
+    }
+
+    /** Removes a payment: its amount becomes due again. (The server keeps the removed payment for its audit trail.) */
+    suspend fun deletePayment(payment: SalePaymentEntity) {
+        if (cloud) {
+            api.call { deletePayment(payment.id) }; sync.pull(); return
+        }
+        db.withTransaction {
+            openSale(payment.saleId)
+            tx.deletePayment(payment.id)
+            recalculate(payment.saleId)
+        }
+    }
+
+    private suspend fun openSale(saleId: Long): SaleEntity {
+        val sale = tx.sale(saleId) ?: throw UserFacingException(str(R.string.something_went_wrong))
+        if (sale.status == SaleStatus.CANCELLED) throw UserFacingException(str(R.string.pay_error_cancelled))
+        return sale
+    }
+
+    private fun checkPayments(payments: List<PaymentDraft>, maxMinor: Long) {
+        var left = maxMinor
+        payments.forEach { p ->
+            p.problem(left)?.let { throw UserFacingException(str(it)) }
+            left -= p.amountMinor ?: 0
+        }
+    }
+
+    /** paid = sum of payments; due and status follow (the same rule as the server). */
+    private suspend fun recalculate(saleId: Long) {
+        val sale = tx.sale(saleId) ?: return
+        val total = Money.toMinor(sale.total)
+        val paid = tx.paidMinor(saleId)
+        tx.updateSalePayment(saleId, paid, PaymentStatus.due(total, paid), PaymentStatus.of(total, paid))
+    }
+
+    private fun PaymentDraft.toEntity(saleId: Long) = SalePaymentEntity(
+        saleId = saleId, method = method.key, amount = amountMinor ?: 0, paidAt = paidAt, reference = reference(),
+        details = details().takeIf { it.isNotEmpty() }?.let { api.gson.toJson(it) }, note = note.nb(),
+        userName = session.current.userName.ifBlank { null },
+    )
+
+    private fun PaymentDraft.toRequest() = PaymentRequest(
+        method.key, Money.plain(amountMinor ?: 0), Dates.iso(paidAt), reference(), details().takeIf { it.isNotEmpty() }, note.nb(),
+    )
+
+    // ------------------------------------------------------------------ customers
+    fun customers(query: String = "") = catalog.customers(query.trim())
+
+    /** Customers with their outstanding balance (Premium "Customers" screen). */
+    fun customersWithDue(query: String = "") = catalog.customersWithDue(query.trim())
+    fun customer(id: Long) = catalog.customerFlow(id)
+    fun salesOfCustomer(id: Long) = tx.salesOfCustomer(id)
+
+    /** Adds or edits a customer; returns its id (the new sale can pick it right away). Phone numbers are unique. */
+    suspend fun saveCustomer(id: Long?, name: String, phone: String?, email: String? = null, address: String? = null, note: String? = null): Long {
+        if (name.isBlank()) throw UserFacingException(str(R.string.customer_name_is_required))
+        val body = CustomerRequest(name.trim(), phone.nb(), email.nb(), address.nb(), note.nb())
+        if (cloud) {
+            val saved = api.call { if (id == null) createCustomer(body) else updateCustomer(id, body) }
+            sync.pull()
+            return saved.id
+        }
+        body.phone?.let { phoneNo ->
+            val other = catalog.customerByPhone(phoneNo)
+            if (other != null && other.id != id) throw UserFacingException(str(R.string.customer_phone_taken_x, other.name))
+        }
+        return catalog.upsertCustomer(CustomerEntity(id ?: 0, body.name, body.phone, body.email, body.address, body.note))
+            .let { if (id != null) id else it }
+    }
+
+    /** Past sales keep the customer's name and phone on their invoices. */
+    suspend fun deleteCustomer(id: Long) {
+        if (cloud) {
+            api.call { deleteCustomer(id) }; sync.pull(); return
+        }
+        catalog.deleteCustomer(id)
     }
 
     /** Sales management (Premium). Returns goods to stock. */
@@ -285,6 +434,7 @@ class StockRepository(
         if (fromId == toId) throw UserFacingException(str(R.string.choose_two_different_warehouses))
         if (quantity <= 0) throw UserFacingException(str(R.string.quantity_must_be_greater_than_zero))
         api.call { createTransfer(TransferRequest(productId, fromId, toId, quantity, note.nb())) }
+        actions.completed(UserAction.TRANSFER)
         sync.pull()
     }
 

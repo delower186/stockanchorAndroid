@@ -1,5 +1,6 @@
 package com.sandalia.stockanchor.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -88,10 +89,11 @@ data class PurchaseItemEntity(
     val unitCost: Double,
 )
 
-@Entity(tableName = "sales", indices = [Index("date"), Index("invoiceNo")])
+@Entity(tableName = "sales", indices = [Index("date"), Index("invoiceNo"), Index("customerId")])
 data class SaleEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val invoiceNo: String,
+    /** Snapshot printed on the invoice; "" for a walk-in sale (no customer). */
     val customerName: String,
     val customerPhone: String? = null,
     val warehouseId: Long,
@@ -102,6 +104,52 @@ data class SaleEntity(
     val totalCost: Double,
     val status: String = SaleStatus.COMPLETED,
     val note: String? = null,
+    val customerId: Long? = null,
+    /** Minor units (cents), always the sum of the sale's payments. */
+    @ColumnInfo(defaultValue = "0") val amountPaid: Long = 0,
+    @ColumnInfo(defaultValue = "0") val amountDue: Long = 0,
+    /** [com.sandalia.stockanchor.util.PaymentStatus]: paid, partial or due. */
+    @ColumnInfo(defaultValue = "paid") val paymentStatus: String = "paid",
+)
+
+/** A company's customer. Optional on a sale. */
+@Entity(tableName = "customers", indices = [Index("phone")])
+data class CustomerEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val phone: String? = null,
+    val email: String? = null,
+    val address: String? = null,
+    val note: String? = null,
+)
+
+/** A customer with what they still owe (unpaid amount of their non-cancelled sales, minor units) and their sales count. */
+data class CustomerWithDue(
+    val id: Long,
+    val name: String,
+    val phone: String?,
+    val email: String?,
+    val address: String?,
+    val note: String?,
+    val due: Long,
+    val sales: Int,
+) {
+    fun toEntity() = CustomerEntity(id, name, phone, email, address, note)
+}
+
+/** One payment towards a sale. [details] is a JSON object with the method's fields (see PaymentMethod). */
+@Entity(tableName = "sale_payments", indices = [Index("saleId")])
+data class SalePaymentEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val saleId: Long,
+    val method: String,
+    /** Minor units (cents). */
+    val amount: Long,
+    val paidAt: Long,
+    val reference: String? = null,
+    val details: String? = null,
+    val note: String? = null,
+    val userName: String? = null,
 )
 
 object SaleStatus {
@@ -208,6 +256,15 @@ data class PurchaseRow(
     val date: Long,
     val total: Double,
     val itemCount: Int,
+)
+
+data class ProductSupplierRow(
+    val supplierId: Long,
+    val name: String,
+    val purchases: Int,
+    val quantity: Double,
+    val lastDate: Long?,
+    val lastUnitCost: Double?,
 )
 
 data class PeriodTotals(

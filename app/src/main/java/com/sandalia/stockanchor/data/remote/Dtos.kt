@@ -26,7 +26,8 @@ data class UserDto(
     val twoFactorEnabled: Boolean? = null,
 )
 
-data class TeamDto(val id: Long = 0, val name: String? = null, val currency: String? = null)
+/** [currencySource]: "auto" = picked from the app language, "user" = chosen on purpose. */
+data class TeamDto(val id: Long = 0, val name: String? = null, val currency: String? = null, val currencySource: String? = null)
 
 data class SubscriptionDto(
     val isPremium: Boolean? = null,
@@ -80,9 +81,20 @@ data class SaleItemDto(
     val quantity: Double?, val unitPrice: Double?, val unitCost: Double?,
 )
 
+data class CustomerDto(
+    val id: Long, val name: String?, val phone: String?, val email: String?, val address: String?, val note: String?,
+)
+
+/** [details]: method-specific fields, e.g. {"provider":"bKash","account_last4":"1234"}. */
+data class SalePaymentDto(
+    val id: Long, val saleId: Long, val method: String?, val amount: Double?, val paidAt: String?,
+    val reference: String?, val details: Map<String, String>?, val note: String?,
+)
+
 data class SaleDto(
     val id: Long,
     val invoiceNo: String?,
+    val customerId: Long? = null,
     val customerName: String?,
     val customerPhone: String?,
     val warehouseId: Long,
@@ -94,6 +106,10 @@ data class SaleDto(
     val status: String?,
     val note: String?,
     val items: List<SaleItemDto>?,
+    val amountPaid: Double? = null,
+    val amountDue: Double? = null,
+    val paymentStatus: String? = null,
+    val payments: List<SalePaymentDto>? = null,
 )
 
 data class TransferDto(
@@ -112,7 +128,7 @@ data class ExpenseDto(
 
 data class DeletedDto(
     val categories: List<Long>?, val warehouses: List<Long>?, val suppliers: List<Long>?, val products: List<Long>?,
-    val expenses: List<Long>?,
+    val expenses: List<Long>?, val customers: List<Long>? = null,
 )
 
 data class SyncResponse(
@@ -121,6 +137,7 @@ data class SyncResponse(
     val categories: List<CategoryDto>?,
     val warehouses: List<WarehouseDto>?,
     val suppliers: List<SupplierDto>?,
+    val customers: List<CustomerDto>? = null,
     val products: List<ProductDto>?,
     val stocks: List<StockDto>?,
     val purchases: List<PurchaseDto>?,
@@ -143,6 +160,8 @@ data class RegisterRequest(
     val name: String, val email: String, val password: String, val companyName: String,
     val currency: String?, val deviceName: String, val emailCode: String,
     val purchaseToken: String?, val promoCode: String?, val productId: String?, val basePlanId: String?,
+    /** "auto" when [currency] is the app language's default, "user" when picked on purpose. */
+    val currencySource: String? = null,
 )
 
 /** Asks for the email code; the server sends it only when the proof of payment is valid. */
@@ -152,7 +171,7 @@ data class RegisterCodeRequest(
 
 data class RegisterCodeResponse(val expiresInMinutes: Int = 10, val resendAfterSeconds: Int = 60)
 
-data class CompanyRequest(val name: String, val currency: String?)
+data class CompanyRequest(val name: String, val currency: String?, val currencySource: String? = null)
 
 data class PromoRequest(val code: String)
 
@@ -195,12 +214,25 @@ data class PurchaseRequest(
     val warehouseId: Long, val supplierId: Long?, val note: String?, val updateCostPrice: Boolean, val items: List<LineRequest>,
 )
 
+/** Leave [customerId] null for a walk-in sale. [payments]: what was received now (empty = all due). */
 data class SaleRequest(
-    val customerName: String, val customerPhone: String?, val warehouseId: Long, val discount: Double,
-    val note: String?, val items: List<LineRequest>,
+    val customerId: Long?, val warehouseId: Long, val discount: Double,
+    val note: String?, val items: List<LineRequest>, val payments: List<PaymentRequest>,
 )
 
+/** [amount] as a decimal string ("12.50"); [paidAt] ISO-8601 with offset. */
+data class PaymentRequest(
+    val method: String, val amount: String, val paidAt: String?, val reference: String?, val details: Map<String, String>?, val note: String?,
+)
+
+data class CustomerRequest(val name: String, val phone: String?, val email: String?, val address: String?, val note: String?)
+
 data class CancelRequest(val reason: String?)
+
+data class RemoveAdsRequest(val purchaseToken: String)
+
+/** [state]: purchased | pending | canceled | invalid. */
+data class RemoveAdsResponse(val entitled: Boolean? = null, val state: String? = null)
 
 /** [date] is ISO-8601 with offset. */
 data class ExpenseRequest(val category: String, val amount: Double, val date: String, val note: String?)

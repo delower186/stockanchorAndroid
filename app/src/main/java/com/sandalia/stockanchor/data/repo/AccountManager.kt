@@ -16,6 +16,8 @@ import com.sandalia.stockanchor.data.remote.PromoRequest
 import com.sandalia.stockanchor.data.remote.RegisterCodeRequest
 import com.sandalia.stockanchor.data.remote.RegisterCodeResponse
 import com.sandalia.stockanchor.data.remote.CompanyRequest
+import com.sandalia.stockanchor.util.Currencies
+import com.sandalia.stockanchor.domain.Perm
 import com.sandalia.stockanchor.data.remote.RegisterRequest
 import com.sandalia.stockanchor.data.remote.TwoFactorChallengeRequest
 import com.sandalia.stockanchor.data.remote.TwoFactorSetup
@@ -73,9 +75,12 @@ class AccountManager(
     }
 
     /** Creates the account with the emailed code; Premium is active in the same step or nothing is created. */
-    suspend fun register(name: String, email: String, password: String, company: String, currency: String, emailCode: String): AuthResponse {
+    suspend fun register(
+        name: String, email: String, password: String, company: String, currency: String, emailCode: String,
+        currencySource: String = Currencies.SOURCE_USER,
+    ): AuthResponse {
         val r = api.call {
-            register(RegisterRequest(name.trim(), email.trim(), password, company.trim(), currency, deviceName, emailCode.trim(), session.pendingPurchaseToken(), session.pendingPromo(), productIdIfPurchase(), session.pendingPlan()))
+            register(RegisterRequest(name.trim(), email.trim(), password, company.trim(), currency, deviceName, emailCode.trim(), session.pendingPurchaseToken(), session.pendingPromo(), productIdIfPurchase(), session.pendingPlan(), currencySource))
         }
         storeSignedIn(r)
         return r
@@ -94,10 +99,30 @@ class AccountManager(
         return r.subscription?.isPremium == true
     }
 
-    /** Business name and currency: on the server for a cloud account (nothing changes here if it refuses), otherwise on this device. */
-    suspend fun saveCompany(name: String, currencySymbol: String) {
-        if (session.current.isCloud) store(api.call { updateCompany(CompanyRequest(name, SessionStore.codeFor(currencySymbol))) })
-        else session.setCompany(name, currencySymbol)
+    /**
+     * Business name and currency code: on the server for a cloud account (nothing changes here if it refuses),
+     * otherwise on this device. A currency saved here was chosen on purpose, so language changes no longer touch it.
+     */
+    suspend fun saveCompany(name: String, currencyCode: String) {
+        // Only picking a different currency makes it the user's choice; renaming the business keeps an automatic one.
+        val current = session.current
+        val source = if (currencyCode == current.currencyCode) current.currencySource else Currencies.SOURCE_USER
+        if (current.isCloud) store(api.call { updateCompany(CompanyRequest(name, currencyCode, source)) })
+        else session.setCompany(name, currencyCode, source)
+    }
+
+    /**
+     * The app language changed: a currency that was only the old language's default follows the new language.
+     * A cloud company is updated too when this user may manage it (best effort; the server keeps the final say).
+     */
+    suspend fun languageChanged(newLanguageTag: String) {
+        val s = session.current
+        val (code, source) = Currencies.afterLanguageChange(s.currencyCode, s.currencySource, newLanguageTag)
+        if (code == s.currencyCode) return
+        session.setCurrency(code, source)
+        if (s.isCloud && s.can(Perm.TEAM_MANAGE)) {
+            runCatching { store(api.call { updateCompany(CompanyRequest(s.companyName, code, Currencies.SOURCE_AUTO)) }) }
+        }
     }
 
     /** A session on this device without Premium: drop it, keeping every local record (unlike [signOut]). */
@@ -211,6 +236,7 @@ class AccountManager(
                 permissions = u.permissions.orEmpty(),
                 company = r.team?.name,
                 currency = r.team?.currency,
+                currencySource = r.team?.currencySource,
             )
         }
         r.subscription?.let { session.saveSubscription(it.isPremium == true, it.status, it.plan, it.expiresAt) }

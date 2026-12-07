@@ -1,5 +1,6 @@
 package com.sandalia.stockanchor.billing
 
+import com.sandalia.stockanchor.util.Analytics
 import com.sandalia.stockanchor.R
 import com.sandalia.stockanchor.util.str
 import android.app.Activity
@@ -28,20 +29,27 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
 
 /** One purchasable base plan of the Premium subscription. */
 data class PlanOffer(
     val planId: String,
-    val title: String,
     val price: String,
     val billingPeriod: String,
     val offerToken: String?,
     val details: ProductDetails?,
-    /** e.g. "Free trial 1 month" when the offer has a free phase */
-    val trial: String? = null,
+    /** Length of the free phase as Google Play gives it (ISO 8601, e.g. "P1M"), when the offer has one */
+    val trialIso: String? = null,
+) {
+    // Worded when read, not when the plans were loaded: the offers outlive a change of app language.
+    /** "Monthly" / "Yearly" */
+    val title: String get() = if (planId == BuildConfig.PLAN_YEARLY) str(R.string.yearly) else str(R.string.monthly)
     /** Length of the free phase, e.g. "1 month", for the terms shown before subscribing */
-    val trialPeriod: String? = null,
-)
+    val trialPeriod: String? get() = trialIso?.let { BillingManager.periodLabel(it) }
+    /** e.g. "Free trial 1 month" when the offer has a free phase */
+    val trial: String? get() = trialPeriod?.let { str(R.string.free_trial_x, it) }
+}
 
 sealed interface PurchaseEvent {
     data class Success(val token: String, val planId: String?) : PurchaseEvent
@@ -175,13 +183,11 @@ class BillingManager(context: Context, private val session: SessionStore, privat
                 val free = phases.firstOrNull { it.priceAmountMicros == 0L }
                 PlanOffer(
                     planId = planId,
-                    title = if (planId == BuildConfig.PLAN_YEARLY) str(R.string.yearly) else str(R.string.monthly),
                     price = recurring.formattedPrice,
                     billingPeriod = recurring.billingPeriod,
                     offerToken = offer.offerToken,
                     details = details,
-                    trial = free?.let { str(R.string.free_trial_x, periodLabel(it.billingPeriod)) },
-                    trialPeriod = free?.let { periodLabel(it.billingPeriod) },
+                    trialIso = free?.billingPeriod,
                 )
             }
             .sortedBy { if (it.planId == BuildConfig.PLAN_MONTHLY) 0 else 1 }
@@ -221,6 +227,7 @@ class BillingManager(context: Context, private val session: SessionStore, privat
             return
         }
         pendingPlanId = offer.planId
+        Analytics.log(Analytics.Event.PURCHASE_START, "product" to "premium")
         val params = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(
                 listOf(
@@ -237,7 +244,8 @@ class BillingManager(context: Context, private val session: SessionStore, privat
 
     override fun onPurchasesUpdated(result: BillingResult, purchases: MutableList<Purchase>?) {
         when (result.responseCode) {
-            BillingClient.BillingResponseCode.OK -> purchases?.forEach { handle(it) }
+            // Only the subscription; Remove Ads has its own client (ads/RemoveAdsManager)
+            BillingClient.BillingResponseCode.OK -> purchases?.filterNot { BuildConfig.REMOVE_ADS_PRODUCT_ID in it.products }?.forEach { handle(it) }
             BillingClient.BillingResponseCode.USER_CANCELED -> _events.tryEmit(PurchaseEvent.Cancelled)
             BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED ->
                 _events.tryEmit(PurchaseEvent.Error(str(R.string.you_already_own_premium_use_restore)))
@@ -248,7 +256,7 @@ class BillingManager(context: Context, private val session: SessionStore, privat
     private fun handle(purchase: Purchase) {
         when (purchase.purchaseState) {
             Purchase.PurchaseState.PURCHASED -> {
-                session.setPendingPurchase(purchase.purchaseToken, pendingPlanId)
+                session.setPendingPurchase(purchase.purchaseToken, pendingPlanId, purchase.purchaseTime)
                 _events.tryEmit(PurchaseEvent.Success(purchase.purchaseToken, pendingPlanId))
             }
             Purchase.PurchaseState.PENDING -> _events.tryEmit(PurchaseEvent.Pending)
@@ -256,12 +264,43 @@ class BillingManager(context: Context, private val session: SessionStore, privat
         }
     }
 
-    /** Acknowledge after the server confirmed the token (Play refunds unacknowledged purchases after 3 days). */
-    suspend fun acknowledgeAll() {
-        if (!client.isReady) return
-        activeSubscriptions().filter { !it.isAcknowledged }.forEach {
-            client.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder().setPurchaseToken(it.purchaseToken).build())
+    /**
+     * Acknowledge after the server confirmed the token: Google refunds and cancels a purchase, free trials included,
+     * that isn't acknowledged within 3 days. Connects to Google Play first when needed (instead of skipping it), and
+     * reports Google's answer. Safe to repeat: the app calls it again whenever it opens on Premium.
+     * Returns how many purchases are still unacknowledged (-1 when Google Play couldn't be reached).
+     */
+    suspend fun acknowledgeAll(): Int {
+        if (!ensureConnected()) {
+            Log.w("StockAnchorBilling", "Acknowledge skipped: Google Play not connected")
+            return -1
         }
+        var left = 0
+        activeSubscriptions().filter { !it.isAcknowledged }.forEach {
+            val r = client.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder().setPurchaseToken(it.purchaseToken).build())
+            if (r.responseCode != BillingClient.BillingResponseCode.OK) {
+                left++
+                Log.w("StockAnchorBilling", "Acknowledge failed: ${r.responseCode} ${r.debugMessage}")
+            }
+        }
+        return left
+    }
+
+    /** Connects to Google Play when needed; false if it couldn't within 10 s. */
+    private suspend fun ensureConnected(): Boolean {
+        if (client.isReady) return true
+        connect()
+        return withTimeoutOrNull(10_000) { ready.first { it } } != null || client.isReady
+    }
+
+    /**
+     * A Premium subscription this Google account bought that no account claimed yet (still unacknowledged), e.g.
+     * bought on another phone or before a reinstall, with sign-up never finished. Null if none or Play is unreachable.
+     */
+    suspend fun unclaimedSubscription(): Purchase? {
+        if (!ensureConnected()) return null
+        val product = session.subscriptionProductId()
+        return activeSubscriptions().firstOrNull { !it.isAcknowledged && product in it.products }
     }
 
     /** Active Play subscriptions owned by this Google account (Restore purchase). */
@@ -281,8 +320,8 @@ class BillingManager(context: Context, private val session: SessionStore, privat
     }
 
     private fun fallbackOffers() = listOf(
-        PlanOffer(BuildConfig.PLAN_MONTHLY, str(R.string.monthly), "—", "P1M", null, null),
-        PlanOffer(BuildConfig.PLAN_YEARLY, str(R.string.yearly), "—", "P1Y", null, null),
+        PlanOffer(BuildConfig.PLAN_MONTHLY, "—", "P1M", null, null),
+        PlanOffer(BuildConfig.PLAN_YEARLY, "—", "P1Y", null, null),
     )
 
     companion object {

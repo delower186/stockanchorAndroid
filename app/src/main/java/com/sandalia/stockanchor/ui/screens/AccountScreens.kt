@@ -1,5 +1,7 @@
 package com.sandalia.stockanchor.ui.screens
 
+import androidx.compose.material.icons.filled.People
+import com.sandalia.stockanchor.util.Analytics
 import com.sandalia.stockanchor.R
 import com.sandalia.stockanchor.ui.components.FormField
 import com.sandalia.stockanchor.util.FieldLimit
@@ -126,6 +128,8 @@ import com.sandalia.stockanchor.ui.theme.TealLight
 import com.sandalia.stockanchor.util.Dates
 import com.sandalia.stockanchor.util.Fmt
 import com.sandalia.stockanchor.util.I18n
+import kotlinx.coroutines.launch
+import com.sandalia.stockanchor.util.Currencies
 import com.sandalia.stockanchor.util.rememberGoogleAccountPicker
 import kotlinx.coroutines.delay
 
@@ -230,13 +234,18 @@ fun PaywallScreen(nav: NavHostController) {
     LaunchedEffect(Unit) {
         container.billing.events.collect { e ->
             when (e) {
-                is PurchaseEvent.Success ->
+                is PurchaseEvent.Success -> {
+                    Analytics.log(Analytics.Event.PURCHASE_COMPLETE, "product" to "premium")
                     if (container.session.current.loggedIn) runner.run {
                         if (container.account.verifyPendingPurchase()) activation.begin() else runner.toast(str(R.string.we_couldn_t_confirm_the_subscription))
                     } else nav.navigate(Routes.account("upgrade"))
+                }
                 PurchaseEvent.Pending -> runner.toast(str(R.string.payment_pending_premium_unlocks_as_soon))
-                PurchaseEvent.Cancelled -> Unit
-                is PurchaseEvent.Error -> runner.toast(e.message)
+                PurchaseEvent.Cancelled -> Analytics.log(Analytics.Event.PURCHASE_FAILED, "product" to "premium", "reason" to "cancelled")
+                is PurchaseEvent.Error -> {
+                    Analytics.log(Analytics.Event.PURCHASE_FAILED, "product" to "premium", "reason" to "error")
+                    runner.toast(e.message)
+                }
             }
         }
     }
@@ -494,7 +503,10 @@ fun AccountScreen(mode: String, nav: NavHostController) {
     var tab by rememberSaveable { mutableStateOf(if (paid) 0 else 1) }
     var name by rememberSaveable { mutableStateOf("") }
     var company by rememberSaveable { mutableStateOf(container.session.current.companyName.takeIf { it != "My Business" }.orEmpty()) }
-    var currency by rememberSaveable { mutableStateOf("BDT") }
+    // Starts from the currency this phone already uses, so a currency the user picked stays theirs (and an automatic
+    // one stays automatic); picking another one here makes it the user's choice.
+    val deviceCurrency = remember { container.session.current.let { it.currencyCode to it.currencySource } }
+    var currency by rememberSaveable { mutableStateOf(deviceCurrency.first) }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var notPremium by remember { mutableStateOf(false) }
@@ -575,7 +587,7 @@ fun AccountScreen(mode: String, nav: NavHostController) {
             if (tab == 0) {
                 FormField(name, { name = it }, str(R.string.your_name), Modifier.fillMaxWidth(), singleLine = true, maxLength = FieldLimit.NAME, error = Validate.name(name))
                 FormField(company, { company = it }, str(R.string.business_name), Modifier.fillMaxWidth(), singleLine = true, maxLength = FieldLimit.COMPANY, counter = true, error = Validate.name(company, FieldLimit.COMPANY))
-                DropdownField(str(R.string.currency), listOf("BDT", "USD", "EUR", "GBP", "INR", "PKR"), currency, { it }, { if (it != null) currency = it }, Modifier.fillMaxWidth())
+                DropdownField(str(R.string.currency), Currencies.CODES, currency, { Currencies.label(it) }, { if (it != null) currency = it }, Modifier.fillMaxWidth())
             }
             if (tab == 0 && accountEmail.isNotBlank()) {
                 OutlinedTextField(
@@ -628,7 +640,8 @@ fun AccountScreen(mode: String, nav: NavHostController) {
             onSubmit = { code ->
                 runner.run {
                     try {
-                        container.account.register(name, address, password, company, currency, code)
+                        container.account.register(name, address, password, company, currency, code,
+                            if (currency == deviceCurrency.first) deviceCurrency.second else Currencies.SOURCE_USER)
                         codeSentTo = null
                     } catch (e: ApiException) {
                         if (e.code == "premium_required") purchaseNoLongerActive() else codeError = e.message
@@ -781,6 +794,7 @@ fun MoreScreen(nav: NavHostController) {
             MenuRow(Icons.Filled.LocalShipping, str(R.string.suppliers), str(R.string.who_you_buy_from), premium = locked) { go(Routes.SUPPLIERS) }
             SectionTitle(str(R.string.business))
             MenuRow(Icons.AutoMirrored.Filled.ReceiptLong, str(R.string.sales_invoices), str(R.string.history_cancellations_pdf)) { go(Routes.SALES) }
+            MenuRow(Icons.Filled.People, str(R.string.customers), str(R.string.who_you_sell_to), premium = locked) { go(Routes.CUSTOMERS) }
             if (session.can(Perm.EXPENSES_MANAGE) || session.can(Perm.REPORTS_VIEW) || locked) MenuRow(Icons.Filled.Payments, str(R.string.expenses), str(R.string.rent_salaries_for_net_profit), premium = locked) { go(Routes.EXPENSES) }
             if (session.can(Perm.DATA_EXPORT) || session.can(Perm.DATA_IMPORT) || locked) MenuRow(Icons.Filled.ImportExport, str(R.string.import_export_csv), str(R.string.spreadsheets_in_and_out), premium = locked) { go(Routes.DATA) }
             if (session.can(Perm.TEAM_MANAGE) || locked) MenuRow(Icons.Filled.Group, str(R.string.team_permissions), str(R.string.staff_accounts), premium = locked) { go(Routes.TEAM) }
@@ -826,7 +840,8 @@ fun SettingsScreen(nav: NavHostController) {
     val session by container.session.state.collectAsStateWithLifecycle()
     val runner = rememberRunner()
     var company by rememberSaveable { mutableStateOf(session.companyName) }
-    var currency by rememberSaveable { mutableStateOf(session.currency) }
+    // Keyed: a language change can switch an automatic currency while the screen restores its old state.
+    var currency by rememberSaveable(session.currencyCode) { mutableStateOf(session.currencyCode) }
     var server by rememberSaveable { mutableStateOf(container.session.baseUrl()) }
 
     ScreenScaffold(str(R.string.settings), onBack = { nav.popBackStack() }, busy = runner.busy) { pad ->
@@ -835,19 +850,24 @@ fun SettingsScreen(nav: NavHostController) {
             AppCard(Modifier.fillMaxWidth()) {
                 FormField(company, { company = it }, str(R.string.business_name_on_invoices), Modifier.fillMaxWidth(), singleLine = true, maxLength = FieldLimit.COMPANY, counter = true, error = Validate.name(company, FieldLimit.COMPANY))
                 Spacer(Modifier.height(8.dp))
-                // The cloud stores a currency code, so there only the symbols it knows can be kept.
-                val currencyError = Validate.required(currency)
-                    ?: str(R.string.use_a_supported_currency_x, SessionStore.SUPPORTED_SYMBOLS).takeIf { session.isCloud && SessionStore.codeFor(currency) == null }
-                FormField(currency, { currency = it }, str(R.string.currency_symbol), Modifier.fillMaxWidth(), singleLine = true, maxLength = FieldLimit.CURRENCY_SYMBOL, error = currencyError)
+                // A custom symbol from an older version stays selectable until another currency is chosen.
+                val codes = if (currency in Currencies.CODES) Currencies.CODES else listOf(currency) + Currencies.CODES
+                DropdownField(str(R.string.currency), codes, currency, { Currencies.label(it) }, { if (it != null) currency = it }, Modifier.fillMaxWidth())
+                Text(
+                    if (session.currencySource == Currencies.SOURCE_AUTO) str(R.string.currency_auto_hint) else str(R.string.currency_user_hint),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
+                )
+                val currencyError = str(R.string.use_a_listed_currency).takeIf { session.isCloud && currency !in Currencies.CODES }
+                currencyError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 Spacer(Modifier.height(8.dp))
                 val canEdit = !session.isCloud || session.can(Perm.TEAM_MANAGE)
                 Button(
                     enabled = canEdit && !runner.busy && Validate.name(company, FieldLimit.COMPANY) == null && currencyError == null,
                     onClick = {
                         runner.run(str(R.string.saved)) {
-                            container.account.saveCompany(company.trim(), currency.trim())
+                            container.account.saveCompany(company.trim(), currency)
                             company = container.session.current.companyName
-                            currency = container.session.current.currency
+                            currency = container.session.current.currencyCode
                         }
                     },
                 ) { Text(str(R.string.save)) }
@@ -857,13 +877,59 @@ fun SettingsScreen(nav: NavHostController) {
             AppCard(Modifier.fillMaxWidth()) {
                 val activity = LocalActivity.current ?: return@AppCard
                 val currentLanguage = remember { I18n.current(activity) }
+                // Switch only after the menu's popup has closed: recreating the activity while it animates out leaves
+                // an orphaned popup window that swallows the next Back press (and closes the app).
+                var pendingLanguage by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(pendingLanguage) {
+                    val tag = pendingLanguage ?: return@LaunchedEffect
+                    delay(400)
+                    I18n.setLanguage(activity, tag)
+                }
                 DropdownField(
                     str(R.string.language), I18n.LANGUAGES.map { it.first }, currentLanguage,
-                    { tag -> I18n.LANGUAGES.first { it.first == tag }.second ?: str(R.string.language_auto_x, I18n.nameOf(I18n.automatic(activity))) },
-                    { tag -> if (tag != null && tag != currentLanguage) I18n.setLanguage(activity, tag) },
+                    { tag -> if (tag.isBlank()) str(R.string.language_auto_x, I18n.nameOf(I18n.automatic(activity))) else I18n.nameOf(tag) },   // never crash on a code the list doesn't know
+                    { tag ->
+                        if (tag != null && tag != currentLanguage) {
+                            // An automatic currency follows the new language; a currency the user picked is kept.
+                            val newLanguage = tag.ifBlank { I18n.automatic(activity) }
+                            container.appScope.launch { container.account.languageChanged(newLanguage) }
+                            pendingLanguage = tag
+                        }
+                    },
                     Modifier.fillMaxWidth(),
                 )
                 Text(str(R.string.language_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            // Ads (Basic only): remove them for good with a one-time purchase; consent can be changed at any time.
+            val removedAds by container.removeAds.entitled.collectAsStateWithLifecycle()
+            val adsPrice by container.removeAds.price.collectAsStateWithLifecycle()
+            val adsPending by container.removeAds.pending.collectAsStateWithLifecycle()
+            val privacyRequired by container.ads.privacyOptionsRequired.collectAsStateWithLifecycle()
+            if (!session.premiumActive || removedAds || privacyRequired) {
+                SectionTitle(str(R.string.ads_and_privacy))
+                AppCard(Modifier.fillMaxWidth()) {
+                    val activity = LocalActivity.current
+                    when {
+                        removedAds -> Text(str(R.string.remove_ads_done), style = MaterialTheme.typography.bodyMedium)
+                        session.premiumActive -> Text(str(R.string.no_ads_on_premium), style = MaterialTheme.typography.bodyMedium)
+                        else -> {
+                            Text(str(R.string.remove_ads_title), style = MaterialTheme.typography.titleSmall)
+                            Text(if (adsPending) str(R.string.remove_ads_pending) else str(R.string.remove_ads_text),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                                Button(onClick = { activity?.let { container.removeAds.buy(it) } }, enabled = !adsPending) {
+                                    Text(adsPrice?.let { str(R.string.remove_ads_for_x, it) } ?: str(R.string.remove_ads_title))
+                                }
+                                TextButton(onClick = { container.removeAds.connect(); runner.toast(str(R.string.remove_ads_checking)) }) {
+                                    Text(str(R.string.restore_purchase))
+                                }
+                            }
+                        }
+                    }
+                    if (privacyRequired) TextButton(onClick = { activity?.let { container.ads.showPrivacyOptions(it) } }) {
+                        Text(str(R.string.privacy_and_ad_settings))
+                    }
+                }
             }
             SectionTitle(str(R.string.notifications))
             AppCard(Modifier.fillMaxWidth()) {

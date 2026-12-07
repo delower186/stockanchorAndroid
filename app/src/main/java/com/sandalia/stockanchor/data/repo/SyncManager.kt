@@ -3,6 +3,12 @@ package com.sandalia.stockanchor.data.repo
 import androidx.room.withTransaction
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import com.sandalia.stockanchor.data.local.CustomerEntity
+import com.sandalia.stockanchor.data.local.SalePaymentEntity
+import com.sandalia.stockanchor.domain.PaymentMethod
+import com.sandalia.stockanchor.util.Money
+import com.sandalia.stockanchor.util.PaymentStatus
 import com.sandalia.stockanchor.data.local.AppDatabase
 import com.sandalia.stockanchor.data.local.CategoryEntity
 import com.sandalia.stockanchor.data.local.ExpenseEntity
@@ -43,6 +49,7 @@ class SyncManager(
         try {
             val since = if (full) null else session.current.lastSync
             val r = api.call { sync(since) }
+            val gson = api.gson
             val catalog = db.catalog()
             val tx = db.tx()
             val m = db.maintenance()
@@ -56,6 +63,9 @@ class SyncManager(
                 }
                 r.suppliers?.let { list ->
                     catalog.upsertSuppliers(list.map { SupplierEntity(it.id, it.name.orEmpty(), it.phone, it.email, it.address, it.note) })
+                }
+                r.customers?.let { list ->
+                    catalog.upsertCustomers(list.map { CustomerEntity(it.id, it.name.orEmpty(), it.phone, it.email, it.address, it.note) })
                 }
                 r.products?.let { list ->
                     // Guard the FKs: a product pointing at a warehouse/supplier we don't have is kept without one.
@@ -85,12 +95,29 @@ class SyncManager(
                 }
                 r.sales?.takeIf { it.isNotEmpty() }?.let { list ->
                     tx.upsertSales(list.map {
+                        val total = it.total ?: 0.0
+                        // Servers before payment tracking send no amounts: those sales were paid in full.
+                        val paid = Money.toMinor(it.amountPaid ?: total)
                         SaleEntity(
                             id = it.id, invoiceNo = it.invoiceNo.orEmpty(), customerName = it.customerName.orEmpty(),
                             customerPhone = it.customerPhone, warehouseId = it.warehouseId, date = Dates.parse(it.date),
-                            subtotal = it.subtotal ?: 0.0, discount = it.discount ?: 0.0, total = it.total ?: 0.0,
+                            subtotal = it.subtotal ?: 0.0, discount = it.discount ?: 0.0, total = total,
                             totalCost = it.totalCost ?: 0.0, status = it.status ?: SaleStatus.COMPLETED, note = it.note,
+                            customerId = it.customerId, amountPaid = paid,
+                            amountDue = it.amountDue?.let { d -> Money.toMinor(d) } ?: PaymentStatus.due(Money.toMinor(total), paid),
+                            paymentStatus = it.paymentStatus ?: PaymentStatus.of(Money.toMinor(total), paid),
                         )
+                    })
+                    // A changed sale comes with its current payments: replace them (removed payments aren't in the list).
+                    tx.deletePaymentsFor(list.map { it.id })
+                    tx.upsertPayments(list.flatMap { s ->
+                        s.payments.orEmpty().map {
+                            SalePaymentEntity(
+                                id = it.id, saleId = s.id, method = it.method ?: PaymentMethod.OTHER.key, amount = Money.toMinor(it.amount ?: 0.0),
+                                paidAt = Dates.parse(it.paidAt), reference = it.reference,
+                                details = it.details?.takeIf { d -> d.isNotEmpty() }?.let { d -> gson.toJson(d) }, note = it.note,
+                            )
+                        }
                     })
                     tx.deleteSaleItemsFor(list.map { it.id })
                     tx.upsertSaleItems(list.flatMap { s ->
@@ -126,6 +153,7 @@ class SyncManager(
                     d.categories?.takeIf { it.isNotEmpty() }?.let { ids -> ids.forEach { catalog.detachCategory(it) }; m.deleteCategories(ids) }
                     d.warehouses?.takeIf { it.isNotEmpty() }?.let { m.deleteWarehouses(it) }
                     d.suppliers?.takeIf { it.isNotEmpty() }?.let { m.deleteSuppliers(it) }
+                    d.customers?.takeIf { it.isNotEmpty() }?.let { catalog.deleteCustomers(it) }
                 }
             }
             session.setLastSync(r.serverTime)
@@ -142,6 +170,21 @@ class SyncManager(
 
         val purchaseItems = tx.allPurchaseItems().groupBy { it.purchaseId }
         val saleItems = tx.allSaleItems().groupBy { it.saleId }
+        // Payments go up as the API expects them: decimal amounts and a details object (not minor units / JSON text).
+        val salePayments = tx.allPayments().groupBy { it.saleId }.mapValues { (_, list) ->
+            JsonArray().apply {
+                list.forEach { p ->
+                    add(JsonObject().apply {
+                        addProperty("method", p.method)
+                        addProperty("amount", Money.plain(p.amount))
+                        addProperty("paid_at", p.paidAt)
+                        addProperty("reference", p.reference)
+                        p.details?.let { add("details", JsonParser.parseString(it)) }
+                        addProperty("note", p.note)
+                    })
+                }
+            }
+        }
 
         fun <T> arr(list: List<T>, items: (T) -> JsonArray? = { null }) = JsonArray().apply {
             list.forEach { e ->
@@ -159,7 +202,16 @@ class SyncManager(
             add("products", arr(catalog.allProducts()))
             add("stocks", arr(catalog.allStocks()))
             add("purchases", arr(tx.allPurchases()) { p -> gson.toJsonTree(purchaseItems[p.id].orEmpty()).asJsonArray })
-            add("sales", arr(tx.allSales()) { s -> gson.toJsonTree(saleItems[s.id].orEmpty()).asJsonArray })
+            add("customers", arr(catalog.allCustomers()))
+            add("sales", JsonArray().apply {
+                tx.allSales().forEach { s ->
+                    val obj = gson.toJsonTree(s).asJsonObject
+                    listOf("amount_paid", "amount_due", "payment_status").forEach { obj.remove(it) }   // recalculated by the server
+                    obj.add("items", gson.toJsonTree(saleItems[s.id].orEmpty()).asJsonArray)
+                    obj.add("payments", salePayments[s.id] ?: JsonArray())
+                    add(obj)
+                }
+            })
             add("transfers", arr(tx.allTransfers()))
             add("movements", arr(tx.allMovements()))
             add("expenses", arr(db.expenses().all()))
@@ -173,7 +225,8 @@ class SyncManager(
     /** Wipes every table (used before a full cloud pull and on sign-out). */
     suspend fun clearAll() {
         val m = db.maintenance()
-        m.clearSaleItems(); m.clearSales(); m.clearPurchaseItems(); m.clearPurchases()
+        m.clearPayments(); m.clearSaleItems(); m.clearSales(); m.clearPurchaseItems(); m.clearPurchases()
+        m.clearCustomers()
         m.clearTransfers(); m.clearMovements(); m.clearStocks(); m.clearProducts()
         m.clearSuppliers(); m.clearCategories(); m.clearWarehouses()
         db.expenses().clear()

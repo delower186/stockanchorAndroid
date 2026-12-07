@@ -1,5 +1,18 @@
 package com.sandalia.stockanchor.ui.screens
 
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.height
+import com.sandalia.stockanchor.ui.components.PaymentStatusChip
+import com.sandalia.stockanchor.data.local.SaleStatus
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.sandalia.stockanchor.util.Money
+import com.sandalia.stockanchor.util.Fmt
+import com.sandalia.stockanchor.ui.components.SearchField
+import com.sandalia.stockanchor.data.local.CustomerEntity
+import androidx.compose.material.icons.filled.People
 import com.sandalia.stockanchor.util.plural
 import com.sandalia.stockanchor.R
 import androidx.compose.ui.text.input.KeyboardType
@@ -299,5 +312,168 @@ fun SuppliersScreen(onBack: () -> Unit) {
     deleting?.let { s ->
         ConfirmDialog(str(R.string.delete_x, s.name), str(R.string.past_purchases_keep_their_records),
             onConfirm = { runner.run(str(R.string.supplier_deleted)) { container.repo.deleteSupplier(s.id) } }, onDismiss = { deleting = null })
+    }
+}
+
+/* ============================================================ Customers (Premium) */
+
+/**
+ * The people you sell to, with what each still owes. Basic sells to a single walk-in customer, so the list is Premium.
+ * Anyone who can sell may add a customer (as at the till); editing and deleting need sales.manage, like the server.
+ */
+@Composable
+fun CustomersScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
+    val container = LocalContainer.current
+    val session by container.session.state.collectAsStateWithLifecycle()
+    var query by rememberSaveable { mutableStateOf("") }
+    val customers by remember(query) { container.repo.customersWithDue(query) }.collectAsStateWithLifecycle(emptyList())
+    val runner = rememberRunner()
+    var editing by remember { mutableStateOf<CustomerEntity?>(null) }
+    var deleting by remember { mutableStateOf<CustomerEntity?>(null) }
+    val canAdd = session.can(Perm.SALES_CREATE)
+    val canEdit = session.can(Perm.SALES_MANAGE)
+
+    ScreenScaffold(
+        str(R.string.customers), onBack = onBack, busy = runner.busy,
+        floatingActionButton = {
+            if (session.premiumActive && canAdd) ExtendedFloatingActionButton(onClick = { editing = CustomerEntity(name = "") },
+                icon = { Icon(Icons.Filled.Add, null) }, text = { Text(str(R.string.customer)) })
+        },
+    ) { pad ->
+        if (!session.premiumActive) {
+            LockedFeature(str(R.string.customer_management), str(R.string.customer_management_text), Modifier.padding(pad))
+            return@ScreenScaffold
+        }
+        if (customers.isEmpty() && query.isBlank()) {
+            EmptyState(Icons.Filled.People, str(R.string.no_customers_yet), str(R.string.no_customers_yet_text), Modifier.padding(pad))
+            return@ScreenScaffold
+        }
+        LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { SearchField(query, { query = it }, str(R.string.search_name_or_phone)) }
+            if (customers.isEmpty()) item {
+                Text(str(R.string.no_customers_found), Modifier.padding(vertical = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items(customers, key = { it.id }) { c ->
+                AppCard(Modifier.fillMaxWidth(), onClick = { onOpen(c.id) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        InitialAvatar(c.name, MaterialTheme.colorScheme.secondary)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(c.name, style = MaterialTheme.typography.titleSmall)
+                            Text(listOfNotNull(c.phone, c.email).joinToString(" · ").ifBlank { str(R.string.no_contact_details) },
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                plural(R.plurals.n_invoices, c.sales, c.sales) +
+                                    (if (c.due > 0) " · " + str(R.string.due_x, Fmt.money(session.currency, Money.fromMinor(c.due))) else ""),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (c.due > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (canEdit) {
+                            IconButton(onClick = { editing = c.toEntity() }) { Icon(Icons.Filled.Edit, str(R.string.edit)) }
+                            IconButton(onClick = { deleting = c.toEntity() }) { Icon(Icons.Filled.Delete, str(R.string.delete)) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    editing?.let { c ->
+        var name by remember(c.id) { mutableStateOf(c.name) }
+        var phone by remember(c.id) { mutableStateOf(c.phone.orEmpty()) }
+        var email by remember(c.id) { mutableStateOf(c.email.orEmpty()) }
+        var address by remember(c.id) { mutableStateOf(c.address.orEmpty()) }
+        var note by remember(c.id) { mutableStateOf(c.note.orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text(if (c.id == 0L) str(R.string.new_customer) else str(R.string.edit_customer)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FormField(name, { name = it }, str(R.string.name_2), singleLine = true, maxLength = FieldLimit.NAME, error = Validate.name(name))
+                    PhoneField(phone, { phone = it })
+                    FormField(email, { email = it }, str(R.string.email), singleLine = true, maxLength = FieldLimit.EMAIL, error = Validate.email(email), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                    FormField(address, { address = it }, str(R.string.address), maxLength = FieldLimit.ADDRESS)
+                    FormField(note, { note = it }, str(R.string.note), maxLength = FieldLimit.NOTE)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = Validate.name(name) == null && Validate.phone(phone) == null && Validate.email(email) == null, onClick = {
+                    editing = null
+                    runner.run(str(R.string.customer_saved)) { container.repo.saveCustomer(c.id.takeIf { it != 0L }, name, phone, email, address, note) }
+                }) { Text(str(R.string.save)) }
+            },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text(str(R.string.cancel)) } },
+        )
+    }
+    deleting?.let { c ->
+        ConfirmDialog(str(R.string.delete_x, c.name), str(R.string.past_sales_keep_customer),
+            onConfirm = { runner.run(str(R.string.customer_deleted)) { container.repo.deleteCustomer(c.id) } }, onDismiss = { deleting = null })
+    }
+}
+
+/** One customer: contact details, totals, and each of their invoices with what was paid and what is still due. */
+@Composable
+fun CustomerScreen(customerId: Long, onBack: () -> Unit, onInvoice: (Long) -> Unit) {
+    val container = LocalContainer.current
+    val session by container.session.state.collectAsStateWithLifecycle()
+    val customer by remember(customerId) { container.repo.customer(customerId) }.collectAsStateWithLifecycle(null)
+    val sales by remember(customerId) { container.repo.salesOfCustomer(customerId) }.collectAsStateWithLifecycle(emptyList())
+    val money = { minor: Long -> Fmt.money(session.currency, Money.fromMinor(minor)) }
+
+    ScreenScaffold(customer?.name ?: str(R.string.customer), onBack = onBack) { pad ->
+        if (!session.premiumActive) {
+            LockedFeature(str(R.string.customer_management), str(R.string.customer_management_text), Modifier.padding(pad))
+            return@ScreenScaffold
+        }
+        val active = sales.filter { it.status != SaleStatus.CANCELLED }
+        LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                AppCard(Modifier.fillMaxWidth()) {
+                    customer?.let { c ->
+                        listOfNotNull(c.phone, c.email, c.address).forEach {
+                            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    AmountRow(str(R.string.invoices), active.size.toString())
+                    AmountRow(str(R.string.total_sales), Fmt.money(session.currency, active.sumOf { it.total }))
+                    AmountRow(str(R.string.paid), money(active.sumOf { it.amountPaid }))
+                    AmountRow(str(R.string.due), money(active.sumOf { it.amountDue }), emphasis = active.any { it.amountDue > 0 })
+                }
+            }
+            if (sales.isEmpty()) item {
+                Text(str(R.string.no_invoices_for_customer), Modifier.padding(vertical = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items(sales, key = { it.id }) { s ->
+                val cancelled = s.status == SaleStatus.CANCELLED
+                AppCard(Modifier.fillMaxWidth(), onClick = { onInvoice(s.id) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(s.invoiceNo, style = MaterialTheme.typography.titleSmall)
+                            Text(Fmt.dateTime(s.date), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (cancelled) Text(str(R.string.cancelled), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+                        else PaymentStatusChip(s)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    AmountRow(str(R.string.total), Fmt.money(session.currency, s.total), strike = cancelled)
+                    if (!cancelled) {
+                        AmountRow(str(R.string.paid), money(s.amountPaid))
+                        AmountRow(str(R.string.due), money(s.amountDue), emphasis = s.amountDue > 0)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AmountRow(label: String, value: String, emphasis: Boolean = false, strike: Boolean = false) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+            color = if (emphasis) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            textDecoration = if (strike) TextDecoration.LineThrough else null)
     }
 }
