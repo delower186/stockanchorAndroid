@@ -70,6 +70,8 @@ class MainActivity : ComponentActivity() {
                 if (session.isCloud) {
                     runCatching { container.account.refresh() }
                     runCatching { container.sync.pull() }
+                    // A purchase the first attempt failed to acknowledge would be refunded by Google after 3 days.
+                    if (container.session.current.isPremium) runCatching { container.billing.acknowledgeAll() }
                 } else if (session.loggedIn && !session.isPremium) {
                     // Left by an older version, which kept the sign-in without a plan. Local data stays.
                     if (runCatching { container.account.refresh() }.getOrNull() == false) container.account.discardUnpaidSession()

@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
 
 /** One purchasable base plan of the Premium subscription. */
 data class PlanOffer(
@@ -259,12 +261,29 @@ class BillingManager(context: Context, private val session: SessionStore, privat
         }
     }
 
-    /** Acknowledge after the server confirmed the token (Play refunds unacknowledged purchases after 3 days). */
-    suspend fun acknowledgeAll() {
-        if (!client.isReady) return
-        activeSubscriptions().filter { !it.isAcknowledged }.forEach {
-            client.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder().setPurchaseToken(it.purchaseToken).build())
+    /**
+     * Acknowledge after the server confirmed the token: Google refunds and cancels a purchase, free trials included,
+     * that isn't acknowledged within 3 days. Connects to Google Play first when needed (instead of skipping it), and
+     * reports Google's answer. Safe to repeat: the app calls it again whenever it opens on Premium.
+     * Returns how many purchases are still unacknowledged (-1 when Google Play couldn't be reached).
+     */
+    suspend fun acknowledgeAll(): Int {
+        if (!client.isReady) {
+            connect()
+            if (withTimeoutOrNull(10_000) { ready.first { it } } == null && !client.isReady) {
+                Log.w("StockAnchorBilling", "Acknowledge skipped: Google Play not connected")
+                return -1
+            }
         }
+        var left = 0
+        activeSubscriptions().filter { !it.isAcknowledged }.forEach {
+            val r = client.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder().setPurchaseToken(it.purchaseToken).build())
+            if (r.responseCode != BillingClient.BillingResponseCode.OK) {
+                left++
+                Log.w("StockAnchorBilling", "Acknowledge failed: ${r.responseCode} ${r.debugMessage}")
+            }
+        }
+        return left
     }
 
     /** Active Play subscriptions owned by this Google account (Restore purchase). */
