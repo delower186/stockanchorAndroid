@@ -37,6 +37,8 @@ import androidx.compose.material.icons.filled.Warehouse
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -194,6 +196,24 @@ fun DashboardScreen(nav: NavHostController) {
                 if (session.premiumActive) PremiumChip() else TextButton(onClick = openPaywall) {
                     Icon(Icons.Filled.WorkspacePremium, null, tint = Amber); Spacer(Modifier.width(4.dp)); Text(str(R.string.upgrade))
                 }
+            }
+        }
+
+        // Paid in Google Play, account not created yet: Google cancels the purchase 3 days after it was made.
+        if (session.unfinishedPremium) item {
+            AppCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.WorkspacePremium, null, tint = Amber)
+                    Spacer(Modifier.width(8.dp))
+                    Text(str(R.string.premium_waiting_title), style = MaterialTheme.typography.titleMedium)
+                }
+                Text(str(R.string.premium_waiting_text), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                Button(
+                    onClick = { nav.navigate(Routes.account("upgrade")) },
+                    colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = Navy),
+                    modifier = Modifier.padding(top = 10.dp),
+                ) { Text(str(R.string.finish_setup)) }
             }
         }
 

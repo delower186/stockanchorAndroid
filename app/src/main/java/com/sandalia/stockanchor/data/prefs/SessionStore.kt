@@ -6,6 +6,7 @@ import com.sandalia.stockanchor.BuildConfig
 import com.sandalia.stockanchor.domain.Perm
 import com.sandalia.stockanchor.util.Currencies
 import com.sandalia.stockanchor.util.I18n
+import com.sandalia.stockanchor.work.PremiumSetupReminder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,7 +34,18 @@ data class Session(
     val lastSync: String? = null,
     val lowStockAlerts: Boolean = true,
     val onboarded: Boolean = false,
+    /**
+     * When a Google Play purchase was made that isn't linked to an account yet (wall clock, ms), else null.
+     * Google cancels and refunds it 3 days after purchase unless the account is created ([unfinishedPremium]).
+     */
+    val pendingPurchaseSince: Long? = null,
 ) {
+    /**
+     * Paid in Google Play, but the cloud account that the purchase is for hasn't been created yet, and Google
+     * hasn't cancelled the purchase yet (it does 3 days after the purchase).
+     */
+    val unfinishedPremium get() = !loggedIn && pendingPurchaseSince != null &&
+        System.currentTimeMillis() < pendingPurchaseSince + PremiumSetupReminder.DEADLINE_MS
     val isCloud get() = mode == AppMode.CLOUD
     /** Premium features are unlocked only in cloud mode with an active subscription. */
     val premiumActive get() = isCloud && isPremium
@@ -73,8 +85,17 @@ class SessionStore(context: Context) {
 
     fun setBaseUrl(url: String) = update { putString(K_BASE_URL, url.trim()) }
 
-    fun setPendingPurchase(token: String?, plan: String?) = update {
-        putString(K_PENDING_TOKEN, token); putString(K_PENDING_PLAN, plan)
+    /** [purchasedAt]: Google Play's purchase time when known (the 3-day clock starts there), else now. */
+    fun setPendingPurchase(token: String?, plan: String?, purchasedAt: Long? = null) {
+        val newPurchase = token != null && token != pendingPurchaseToken()
+        update {
+            putString(K_PENDING_TOKEN, token); putString(K_PENDING_PLAN, plan)
+            // Re-saving the same token keeps its start time.
+            when {
+                token == null -> remove(K_PENDING_SINCE)
+                newPurchase || !prefs.contains(K_PENDING_SINCE) -> putLong(K_PENDING_SINCE, purchasedAt ?: System.currentTimeMillis())
+            }
+        }
     }
 
     fun setPendingPromo(code: String?) = update { putString(K_PENDING_PROMO, code) }
@@ -82,7 +103,7 @@ class SessionStore(context: Context) {
     fun setBillingEmail(email: String?) = update { putString(K_BILLING_EMAIL, email) }
 
     fun clearPendingProof() = update {
-        remove(K_PENDING_TOKEN); remove(K_PENDING_PLAN); remove(K_PENDING_PROMO); remove(K_BILLING_EMAIL)
+        remove(K_PENDING_TOKEN); remove(K_PENDING_PLAN); remove(K_PENDING_PROMO); remove(K_BILLING_EMAIL); remove(K_PENDING_SINCE)
     }
 
     fun saveAuth(
@@ -148,6 +169,7 @@ class SessionStore(context: Context) {
             lastSync = prefs.getString(K_LAST_SYNC, null),
             lowStockAlerts = prefs.getBoolean(K_ALERTS, true),
             onboarded = prefs.getBoolean(K_ONBOARDED, false),
+            pendingPurchaseSince = if (prefs.getString(K_PENDING_TOKEN, null) != null) prefs.getLong(K_PENDING_SINCE, 0L).takeIf { it > 0 } else null,
         )
     }
 
@@ -172,6 +194,7 @@ class SessionStore(context: Context) {
         private const val K_BASE_URL = "base_url"
         private const val K_PENDING_TOKEN = "pending_purchase_token"
         private const val K_PENDING_PLAN = "pending_plan"
+        private const val K_PENDING_SINCE = "pending_purchase_since"
         private const val K_PENDING_PROMO = "pending_promo"
         private const val K_BILLING_EMAIL = "billing_email"
         private const val K_SUBSCRIPTION_PRODUCT = "subscription_product_id"

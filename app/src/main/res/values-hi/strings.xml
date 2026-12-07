@@ -707,4 +707,12 @@
     <string name="name_on_invoice_optional">ग्राहक का नाम (वैकल्पिक)</string>
     <string name="name_on_invoice_hint">सिर्फ़ इस इनवॉइस पर छपेगा। ग्राहक सहेजना और उनका बकाया देखना Premium का हिस्सा है।</string>
     <string name="no_invoices_for_customer">इस ग्राहक का अभी कोई इनवॉइस नहीं।</string>
+    <string name="premium_waiting_title">आपका Premium इंतज़ार कर रहा है</string>
+    <string name="premium_waiting_text">आपने भुगतान कर दिया है, पर आपका खाता अभी तैयार नहीं है। Premium इस्तेमाल करने के लिए इसे पूरा करें। अधूरी खरीद को Google Play 3 दिन बाद रद्द कर देता है।</string>
+    <string name="finish_setup">सेटअप पूरा करें</string>
+    <string name="account_reminders">खाता रिमाइंडर</string>
+    <string name="premium_setup_title">Premium सेटअप पूरा करें</string>
+    <string name="premium_setup_text">आपकी खरीद इंतज़ार कर रही है। Premium इस्तेमाल करने के लिए अपना खाता बनाएँ।</string>
+    <string name="premium_setup_last_title">Premium सेटअप का आख़िरी दिन</string>
+    <string name="premium_setup_last_text">अधूरी खरीद को Google Play 3 दिन बाद रद्द कर देता है। इसे बनाए रखने के लिए आज ही अपना खाता बनाएँ।</string>
 </resources>

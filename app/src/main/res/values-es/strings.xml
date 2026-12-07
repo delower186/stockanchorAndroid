@@ -713,4 +713,12 @@
     <string name="name_on_invoice_optional">Nombre del cliente (opcional)</string>
     <string name="name_on_invoice_hint">Solo se imprime en esta factura. Guardar clientes y seguir lo que deben es parte de Premium.</string>
     <string name="no_invoices_for_customer">Este cliente aún no tiene facturas.</string>
+    <string name="premium_waiting_title">Tu Premium te está esperando</string>
+    <string name="premium_waiting_text">Ya pagaste, pero tu cuenta aún no está lista. Termínala para empezar a usar Premium. Google Play cancela una compra sin terminar a los 3 días.</string>
+    <string name="finish_setup">Terminar</string>
+    <string name="account_reminders">Recordatorios de la cuenta</string>
+    <string name="premium_setup_title">Termina de configurar Premium</string>
+    <string name="premium_setup_text">Tu compra te está esperando. Crea tu cuenta para empezar a usar Premium.</string>
+    <string name="premium_setup_last_title">Último día para configurar Premium</string>
+    <string name="premium_setup_last_text">Google Play cancela una compra sin terminar a los 3 días. Crea tu cuenta hoy para conservarla.</string>
 </resources>

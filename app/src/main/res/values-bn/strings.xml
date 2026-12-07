@@ -707,4 +707,12 @@
     <string name="name_on_invoice_optional">গ্রাহকের নাম (ঐচ্ছিক)</string>
     <string name="name_on_invoice_hint">শুধু এই ইনভয়েসে ছাপা হবে। গ্রাহক সংরক্ষণ ও তাদের বাকি হিসাব Premium-এর অংশ।</string>
     <string name="no_invoices_for_customer">এই গ্রাহকের এখনো কোনো ইনভয়েস নেই।</string>
+    <string name="premium_waiting_title">আপনার Premium অপেক্ষা করছে</string>
+    <string name="premium_waiting_text">আপনি পেমেন্ট করেছেন, কিন্তু অ্যাকাউন্ট এখনো তৈরি হয়নি। Premium ব্যবহার শুরু করতে এটি শেষ করুন। অসম্পূর্ণ কেনাকাটা Google Play ৩ দিন পর বাতিল করে দেয়।</string>
+    <string name="finish_setup">সেটআপ শেষ করুন</string>
+    <string name="account_reminders">অ্যাকাউন্ট রিমাইন্ডার</string>
+    <string name="premium_setup_title">Premium সেটআপ শেষ করুন</string>
+    <string name="premium_setup_text">আপনার কেনাকাটা অপেক্ষা করছে। Premium ব্যবহার শুরু করতে অ্যাকাউন্ট তৈরি করুন।</string>
+    <string name="premium_setup_last_title">Premium সেটআপের শেষ দিন</string>
+    <string name="premium_setup_last_text">অসম্পূর্ণ কেনাকাটা Google Play ৩ দিন পর বাতিল করে দেয়। এটি রাখতে আজই অ্যাকাউন্ট তৈরি করুন।</string>
 </resources>

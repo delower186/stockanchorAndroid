@@ -731,4 +731,12 @@
     <string name="name_on_invoice_optional">اسم العميل (اختياري)</string>
     <string name="name_on_invoice_hint">يُطبع في هذه الفاتورة فقط. حفظ العملاء ومتابعة ما عليهم جزء من Premium.</string>
     <string name="no_invoices_for_customer">لا توجد فواتير لهذا العميل بعد.</string>
+    <string name="premium_waiting_title">اشتراك Premium بانتظارك</string>
+    <string name="premium_waiting_text">لقد دفعت، لكن حسابك لم يُنشأ بعد. أكمله لتبدأ استخدام Premium. يلغي Google Play أي عملية شراء غير مكتملة بعد 3 أيام.</string>
+    <string name="finish_setup">إكمال الإعداد</string>
+    <string name="account_reminders">تذكيرات الحساب</string>
+    <string name="premium_setup_title">أكمل إعداد Premium</string>
+    <string name="premium_setup_text">عملية الشراء بانتظارك. أنشئ حسابك لتبدأ استخدام Premium.</string>
+    <string name="premium_setup_last_title">آخر يوم لإعداد Premium</string>
+    <string name="premium_setup_last_text">يلغي Google Play أي عملية شراء غير مكتملة بعد 3 أيام. أنشئ حسابك اليوم للاحتفاظ بها.</string>
 </resources>

@@ -713,4 +713,12 @@
     <string name="name_on_invoice_optional">Nom du client (facultatif)</string>
     <string name="name_on_invoice_hint">Imprimé sur cette facture uniquement. Enregistrer des clients et suivre ce qu’ils doivent fait partie de Premium.</string>
     <string name="no_invoices_for_customer">Aucune facture pour ce client pour l’instant.</string>
+    <string name="premium_waiting_title">Votre Premium vous attend</string>
+    <string name="premium_waiting_text">Vous avez payé, mais votre compte n’est pas encore créé. Terminez-le pour commencer à utiliser Premium. Google Play annule un achat inachevé au bout de 3 jours.</string>
+    <string name="finish_setup">Terminer</string>
+    <string name="account_reminders">Rappels du compte</string>
+    <string name="premium_setup_title">Terminez la configuration de Premium</string>
+    <string name="premium_setup_text">Votre achat vous attend. Créez votre compte pour commencer à utiliser Premium.</string>
+    <string name="premium_setup_last_title">Dernier jour pour configurer Premium</string>
+    <string name="premium_setup_last_text">Google Play annule un achat inachevé au bout de 3 jours. Créez votre compte aujourd’hui pour le conserver.</string>
 </resources>

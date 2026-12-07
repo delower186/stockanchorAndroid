@@ -15,10 +15,13 @@ import com.sandalia.stockanchor.data.repo.StockRepository
 import com.sandalia.stockanchor.data.repo.SyncManager
 import com.sandalia.stockanchor.util.I18n
 import com.sandalia.stockanchor.work.LowStockWorker
+import com.sandalia.stockanchor.work.PremiumSetupReminder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** Manual dependency container — small enough that a DI framework would only add build time. */
 class AppContainer(val app: Application) {
@@ -38,6 +41,11 @@ class AppContainer(val app: Application) {
     init {
         appScope.launch {
             actions.events.collect { if (it == UserAction.SALE && !session.current.onboarded) session.setOnboarded() }
+        }
+        // Paid but the account isn't created yet: remind before Google cancels the purchase (3 days); stop once it is.
+        appScope.launch {
+            session.state.map { it.pendingPurchaseSince.takeIf { _ -> it.unfinishedPremium } }.distinctUntilChanged()
+                .collect { PremiumSetupReminder.sync(app, it) }
         }
     }
 

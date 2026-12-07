@@ -256,7 +256,7 @@ class BillingManager(context: Context, private val session: SessionStore, privat
     private fun handle(purchase: Purchase) {
         when (purchase.purchaseState) {
             Purchase.PurchaseState.PURCHASED -> {
-                session.setPendingPurchase(purchase.purchaseToken, pendingPlanId)
+                session.setPendingPurchase(purchase.purchaseToken, pendingPlanId, purchase.purchaseTime)
                 _events.tryEmit(PurchaseEvent.Success(purchase.purchaseToken, pendingPlanId))
             }
             Purchase.PurchaseState.PENDING -> _events.tryEmit(PurchaseEvent.Pending)
@@ -271,12 +271,9 @@ class BillingManager(context: Context, private val session: SessionStore, privat
      * Returns how many purchases are still unacknowledged (-1 when Google Play couldn't be reached).
      */
     suspend fun acknowledgeAll(): Int {
-        if (!client.isReady) {
-            connect()
-            if (withTimeoutOrNull(10_000) { ready.first { it } } == null && !client.isReady) {
-                Log.w("StockAnchorBilling", "Acknowledge skipped: Google Play not connected")
-                return -1
-            }
+        if (!ensureConnected()) {
+            Log.w("StockAnchorBilling", "Acknowledge skipped: Google Play not connected")
+            return -1
         }
         var left = 0
         activeSubscriptions().filter { !it.isAcknowledged }.forEach {
@@ -287,6 +284,23 @@ class BillingManager(context: Context, private val session: SessionStore, privat
             }
         }
         return left
+    }
+
+    /** Connects to Google Play when needed; false if it couldn't within 10 s. */
+    private suspend fun ensureConnected(): Boolean {
+        if (client.isReady) return true
+        connect()
+        return withTimeoutOrNull(10_000) { ready.first { it } } != null || client.isReady
+    }
+
+    /**
+     * A Premium subscription this Google account bought that no account claimed yet (still unacknowledged), e.g.
+     * bought on another phone or before a reinstall, with sign-up never finished. Null if none or Play is unreachable.
+     */
+    suspend fun unclaimedSubscription(): Purchase? {
+        if (!ensureConnected()) return null
+        val product = session.subscriptionProductId()
+        return activeSubscriptions().firstOrNull { !it.isAcknowledged && product in it.products }
     }
 
     /** Active Play subscriptions owned by this Google account (Restore purchase). */

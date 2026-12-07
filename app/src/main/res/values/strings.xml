@@ -707,4 +707,12 @@
     <string name="name_on_invoice_optional">Customer name (optional)</string>
     <string name="name_on_invoice_hint">Printed on this invoice only. Saving customers and tracking what they owe is part of Premium.</string>
     <string name="no_invoices_for_customer">No invoices for this customer yet.</string>
+    <string name="premium_waiting_title">Your Premium is waiting</string>
+    <string name="premium_waiting_text">You\'ve paid, but your account isn\'t set up yet. Finish it to start using Premium. Google Play cancels an unfinished purchase after 3 days.</string>
+    <string name="finish_setup">Finish setup</string>
+    <string name="account_reminders">Account reminders</string>
+    <string name="premium_setup_title">Finish setting up Premium</string>
+    <string name="premium_setup_text">Your purchase is waiting. Create your account to start using Premium.</string>
+    <string name="premium_setup_last_title">Last day to set up Premium</string>
+    <string name="premium_setup_last_text">Google Play cancels an unfinished purchase after 3 days. Create your account today to keep it.</string>
 </resources>
