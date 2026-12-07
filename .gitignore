@@ -3,4 +3,5 @@
 build/
 app/build/
 app/release/
+app/google-services.json
 .idea/
