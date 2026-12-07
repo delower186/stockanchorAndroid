@@ -1,0 +1,42 @@
+<en-US>
+• Bought Premium but didn't finish creating your account? The app now reminds you on the Dashboard and with a notification, before Google Play cancels the purchase.
+• Plan names now change language straight away when you switch languages.
+• Fixed a crash in the language menu.
+• Stability improvements.
+</en-US>
+<ar>
+• اشتريت Premium ولم تُكمل إنشاء حسابك؟ يذكّرك التطبيق الآن في لوحة التحكم وبإشعار، قبل أن يُلغي Google Play عملية الشراء.
+• تتغيّر أسماء الخطط فورًا عند تغيير اللغة.
+• إصلاح تعطّل في قائمة اللغة.
+• تحسينات في الثبات.
+</ar>
+<bn-BD>
+• Premium কিনেছেন কিন্তু অ্যাকাউন্ট তৈরি শেষ করেননি? এখন অ্যাপ ড্যাশবোর্ডে ও নোটিফিকেশনে মনে করিয়ে দেবে, Google Play কেনাকাটা বাতিল করার আগেই।
+• ভাষা বদলালে প্ল্যানের নামও সঙ্গে সঙ্গে বদলে যায়।
+• ভাষার মেনুতে একটি ক্র্যাশ ঠিক করা হয়েছে।
+• স্থিতিশীলতা উন্নত করা হয়েছে।
+</bn-BD>
+<de-DE>
+• Premium gekauft, aber das Konto nicht fertig eingerichtet? Die App erinnert dich jetzt im Dashboard und per Benachrichtigung, bevor Google Play den Kauf storniert.
+• Tarifnamen wechseln sofort die Sprache, wenn du sie änderst.
+• Absturz im Sprachmenü behoben.
+• Stabilitätsverbesserungen.
+</de-DE>
+<es-ES>
+• ¿Compraste Premium pero no terminaste de crear tu cuenta? La app ahora te lo recuerda en el panel y con una notificación, antes de que Google Play cancele la compra.
+• Los nombres de los planes cambian de idioma al instante.
+• Corregido un cierre inesperado en el menú de idioma.
+• Mejoras de estabilidad.
+</es-ES>
+<fr-FR>
+• Vous avez acheté Premium sans terminer la création de votre compte ? L'app vous le rappelle désormais sur le tableau de bord et par notification, avant que Google Play n'annule l'achat.
+• Les noms des formules changent de langue immédiatement.
+• Correction d'un plantage dans le menu de langue.
+• Améliorations de la stabilité.
+</fr-FR>
+<hi-IN>
+• Premium खरीदा लेकिन अकाउंट बनाना पूरा नहीं किया? अब ऐप डैशबोर्ड पर और नोटिफ़िकेशन से याद दिलाएगा, इससे पहले कि Google Play खरीदारी रद्द करे।
+• भाषा बदलते ही प्लान के नाम भी तुरंत बदल जाते हैं।
+• भाषा मेनू में एक क्रैश ठीक किया गया।
+• स्थिरता में सुधार।
+</hi-IN>

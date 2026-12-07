@@ -1,0 +1,63 @@
+<en-US>
+• Customers (Premium): keep a customer list and see each customer's invoices, paid and due.
+• Paid, partly paid or due: record cash, cheque, card, bank or mobile payments, and the rest later.
+• Buy the same product from several suppliers and see each one's history.
+• Basic: put the customer's name on an invoice.
+• Your phone's currency is kept when you upgrade.
+• New: Remove Ads, a one-time purchase.
+• Bug fixes.
+</en-US>
+<ar>
+• العملاء (Premium): احتفظ بقائمة عملائك وشاهد فواتير كل عميل والمدفوع والمستحق.
+• مدفوع أو مدفوع جزئيًا أو مستحق: سجّل الدفع نقدًا أو بشيك أو بطاقة أو تحويل بنكي أو عبر الجوال، والباقي لاحقًا.
+• اشترِ المنتج نفسه من عدة موردين وشاهد سجل كل مورد.
+• الخطة الأساسية: اكتب اسم العميل على الفاتورة.
+• تبقى عملة هاتفك عند الترقية.
+• جديد: إزالة الإعلانات بشراء لمرة واحدة.
+• إصلاح أخطاء.
+</ar>
+<bn-BD>
+• গ্রাহক (Premium): গ্রাহকের তালিকা রাখুন, প্রতিটি গ্রাহকের ইনভয়েস, পরিশোধ ও বাকি দেখুন।
+• পরিশোধিত, আংশিক বা বাকি: নগদ, চেক, কার্ড, ব্যাংক বা মোবাইল পেমেন্ট লিখুন, বাকিটা পরে।
+• একই পণ্য একাধিক সরবরাহকারীর কাছ থেকে কিনুন, প্রত্যেকের ইতিহাস দেখুন।
+• Basic: ইনভয়েসে গ্রাহকের নাম লিখুন।
+• আপগ্রেড করলেও ফোনের মুদ্রা একই থাকে।
+• নতুন: বিজ্ঞাপন সরান, এককালীন কেনাকাটায়।
+• বাগ ঠিক করা হয়েছে।
+</bn-BD>
+<de-DE>
+• Kunden (Premium): Kundenliste führen und je Kunde Rechnungen, Bezahltes und Offenes sehen.
+• Bezahlt, teilweise bezahlt oder offen: Bar, Scheck, Karte, Überweisung oder Mobile Payment erfassen, den Rest später.
+• Dasselbe Produkt bei mehreren Lieferanten kaufen und den Verlauf je Lieferant sehen.
+• Basic: Kundennamen auf die Rechnung schreiben.
+• Die Währung deines Telefons bleibt beim Upgrade erhalten.
+• Neu: Werbung entfernen per Einmalkauf.
+• Fehlerbehebungen.
+</de-DE>
+<es-ES>
+• Clientes (Premium): lleva una lista de clientes y ve las facturas, lo pagado y lo pendiente de cada uno.
+• Pagado, pago parcial o pendiente: registra efectivo, cheque, tarjeta, transferencia o pago móvil, y el resto después.
+• Compra el mismo producto a varios proveedores y ve el historial de cada uno.
+• Basic: escribe el nombre del cliente en la factura.
+• La moneda de tu teléfono se mantiene al pasar a Premium.
+• Nuevo: quitar anuncios con una compra única.
+• Corrección de errores.
+</es-ES>
+<fr-FR>
+• Clients (Premium) : gérez une liste de clients et voyez pour chacun ses factures, le payé et le dû.
+• Payé, partiellement payé ou dû : enregistrez espèces, chèque, carte, virement ou paiement mobile, et le reste plus tard.
+• Achetez le même produit à plusieurs fournisseurs et voyez l'historique de chacun.
+• Basic : saisissez le nom du client sur la facture.
+• La devise de votre téléphone est conservée avec Premium.
+• Nouveau : retirer les pubs par un achat unique.
+• Corrections de bugs.
+</fr-FR>
+<hi-IN>
+• ग्राहक (Premium): ग्राहकों की सूची रखें और हर ग्राहक के इनवॉइस, भुगतान और बकाया देखें।
+• भुगतान, आंशिक भुगतान या बकाया: नकद, चेक, कार्ड, बैंक या मोबाइल भुगतान दर्ज करें, बाकी बाद में।
+• एक ही उत्पाद कई सप्लायर से खरीदें और हर सप्लायर का इतिहास देखें।
+• Basic: इनवॉइस पर ग्राहक का नाम लिखें।
+• अपग्रेड करने पर भी आपके फ़ोन की मुद्रा वही रहती है।
+• नया: विज्ञापन हटाएँ, एक बार की खरीदारी से।
+• बग ठीक किए गए।
+</hi-IN>
