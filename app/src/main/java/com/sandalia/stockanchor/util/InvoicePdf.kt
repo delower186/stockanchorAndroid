@@ -41,7 +41,7 @@ object InvoicePdf {
         var index = 0
         for (pageNo in 1..pages) {
             val page = doc.startPage(PdfDocument.PageInfo.Builder(W, H, pageNo).create())
-            val c = page.canvas
+            val c = Sheet(page.canvas, I18n.isRtl)
             var y: Float
 
             if (pageNo == 1) {
@@ -99,7 +99,7 @@ object InvoicePdf {
     private fun uriOf(context: Context, file: File) = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     private fun mimeOf(file: File) = if (file.name.endsWith(".pdf")) "application/pdf" else "text/csv"
 
-    private fun header(c: Canvas, sale: SaleEntity, company: String, warehouse: String?): Float {
+    private fun header(c: Sheet, sale: SaleEntity, company: String, warehouse: String?): Float {
         c.drawRect(0f, 0f, W.toFloat(), 120f, fill(navy))
         c.drawRect(0f, 120f, W.toFloat(), 124f, fill(teal))
         c.drawText(ellipsize(company, FieldLimit.COMPANY), M, 58f, paint(22f, Color.WHITE, bold = true))
@@ -126,7 +126,7 @@ object InvoicePdf {
         return y + 34
     }
 
-    private fun tableHeader(c: Canvas, top: Float): Float {
+    private fun tableHeader(c: Sheet, top: Float): Float {
         c.drawRoundRect(RectF(M, top, W - M, top + 26), 4f, 4f, fill(Color.parseColor("#EAF6F4")))
         val y = top + 17
         c.drawText(str(R.string.label_item), M + 8, y, paint(9.5f, navy, bold = true))
@@ -136,7 +136,7 @@ object InvoicePdf {
         return top + 48
     }
 
-    private fun totals(c: Canvas, top: Float, sale: SaleEntity, currency: String, payments: List<SalePaymentEntity>) {
+    private fun totals(c: Sheet, top: Float, sale: SaleEntity, currency: String, payments: List<SalePaymentEntity>) {
         // Payment history on the left, beside the totals (method, transaction ID, date and amount)
         var py = top + 22
         if (payments.isNotEmpty()) {
@@ -167,10 +167,30 @@ object InvoicePdf {
         sale.note?.let { c.drawText(str(R.string.note_x, ellipsize(it, 90)), M, y, paint(10f, muted)) }
     }
 
-    private fun footer(c: Canvas, page: Int, pages: Int) {
+    private fun footer(c: Sheet, page: Int, pages: Int) {
         c.drawLine(M, H - 50f, W - M, H - 50f, stroke(line))
         c.drawText(str(R.string.thank_you_for_your_business), M, H - 32f, paint(10f, teal, bold = true))
         c.drawText(str(R.string.generated_by_stock_anchor_page_x, page, pages), W - M, H - 32f, paint(9f, muted, align = Paint.Align.RIGHT))
+    }
+
+    /**
+     * The page is laid out left to right. For a right-to-left language (Arabic) every position is mirrored, so the item
+     * column starts on the right and the amounts end on the left; the text itself keeps its own direction.
+     */
+    private class Sheet(private val canvas: Canvas, private val rtl: Boolean) {
+        fun drawText(text: String, x: Float, y: Float, paint: Paint) {
+            if (rtl) paint.textAlign = if (paint.textAlign == Paint.Align.LEFT) Paint.Align.RIGHT else Paint.Align.LEFT
+            canvas.drawText(text, if (rtl) W - x else x, y, paint)
+        }
+
+        fun drawRect(left: Float, top: Float, right: Float, bottom: Float, paint: Paint) =
+            if (rtl) canvas.drawRect(W - right, top, W - left, bottom, paint) else canvas.drawRect(left, top, right, bottom, paint)
+
+        fun drawRoundRect(rect: RectF, rx: Float, ry: Float, paint: Paint) =
+            canvas.drawRoundRect(if (rtl) RectF(W - rect.right, rect.top, W - rect.left, rect.bottom) else rect, rx, ry, paint)
+
+        fun drawLine(x1: Float, y1: Float, x2: Float, y2: Float, paint: Paint) =
+            if (rtl) canvas.drawLine(W - x1, y1, W - x2, y2, paint) else canvas.drawLine(x1, y1, x2, y2, paint)
     }
 
     private fun paint(size: Float, color: Int, bold: Boolean = false, align: Paint.Align = Paint.Align.LEFT) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
