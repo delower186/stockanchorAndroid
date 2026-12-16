@@ -721,4 +721,30 @@
     <string name="premium_setup_text">Tu compra te está esperando. Crea tu cuenta para empezar a usar Premium.</string>
     <string name="premium_setup_last_title">Último día para configurar Premium</string>
     <string name="premium_setup_last_text">Google Play cancela una compra sin terminar a los 3 días. Crea tu cuenta hoy para conservarla.</string>
+    <string name="role_owner">Propietario</string>
+    <string name="role_admin">Administrador</string>
+    <string name="role_manager">Gerente</string>
+    <string name="role_staff">Personal</string>
+    <string name="member_disabled">Desactivado</string>
+    <string name="subscription_active">Activa</string>
+    <string name="subscription_grace">Periodo de gracia</string>
+    <string name="subscription_canceled">Cancelada</string>
+    <string name="subscription_on_hold">Suspendida</string>
+    <string name="subscription_paused">En pausa</string>
+    <string name="subscription_expired">Caducada</string>
+    <string name="subscription_pending">Pendiente</string>
+    <string name="expense_rent">Alquiler</string>
+    <string name="expense_salaries">Sueldos</string>
+    <string name="expense_utilities">Servicios básicos</string>
+    <string name="expense_transport">Transporte</string>
+    <string name="expense_marketing">Marketing</string>
+    <string name="expense_maintenance">Mantenimiento</string>
+    <string name="expense_supplies">Suministros</string>
+    <string name="expense_taxes_fees">Impuestos y tasas</string>
+    <string name="expense_other">Otro</string>
+    <plurals name="n_expense_entries">
+        <item quantity="one">%1$d registro</item>
+        <item quantity="many">%1$d registros</item>
+        <item quantity="other">%1$d registros</item>
+    </plurals>
 </resources>

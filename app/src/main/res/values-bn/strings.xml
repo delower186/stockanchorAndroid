@@ -715,4 +715,29 @@
     <string name="premium_setup_text">আপনার কেনাকাটা অপেক্ষা করছে। Premium ব্যবহার শুরু করতে অ্যাকাউন্ট তৈরি করুন।</string>
     <string name="premium_setup_last_title">Premium সেটআপের শেষ দিন</string>
     <string name="premium_setup_last_text">অসম্পূর্ণ কেনাকাটা Google Play ৩ দিন পর বাতিল করে দেয়। এটি রাখতে আজই অ্যাকাউন্ট তৈরি করুন।</string>
+    <string name="role_owner">মালিক</string>
+    <string name="role_admin">অ্যাডমিন</string>
+    <string name="role_manager">ম্যানেজার</string>
+    <string name="role_staff">স্টাফ</string>
+    <string name="member_disabled">নিষ্ক্রিয়</string>
+    <string name="subscription_active">সক্রিয়</string>
+    <string name="subscription_grace">গ্রেস পিরিয়ড</string>
+    <string name="subscription_canceled">বাতিল হয়েছে</string>
+    <string name="subscription_on_hold">স্থগিত</string>
+    <string name="subscription_paused">বিরতিতে</string>
+    <string name="subscription_expired">মেয়াদ শেষ</string>
+    <string name="subscription_pending">অপেক্ষমাণ</string>
+    <string name="expense_rent">ভাড়া</string>
+    <string name="expense_salaries">বেতন</string>
+    <string name="expense_utilities">বিদ্যুৎ, পানি ও গ্যাস</string>
+    <string name="expense_transport">পরিবহন</string>
+    <string name="expense_marketing">মার্কেটিং</string>
+    <string name="expense_maintenance">রক্ষণাবেক্ষণ</string>
+    <string name="expense_supplies">সরঞ্জাম</string>
+    <string name="expense_taxes_fees">কর ও ফি</string>
+    <string name="expense_other">অন্যান্য</string>
+    <plurals name="n_expense_entries">
+        <item quantity="one">%1$dটি খরচ</item>
+        <item quantity="other">%1$dটি খরচ</item>
+    </plurals>
 </resources>

@@ -3,6 +3,15 @@
 All notable changes to the Stock Anchor Android app. Google Play release notes, in every app language, are in
 [`play-release-notes/`](play-release-notes/).
 
+## [Unreleased]
+
+### Fixed
+- Changing the language to or from Arabic now flips the layout right away; it used to need an app restart.
+- The Dashboard chart's bars sat over the wrong days in Arabic.
+- The team sign-in screen in Arabic translated the Stock Anchor name literally.
+- Suggested expense categories, the expense count, team roles and the plan's billing and status were always in English.
+  Standard categories are still stored in English, so they match the web panel.
+
 ## [1.1.1] - 2026-12-07
 
 Tag `v1.1.1`, versionCode 11.

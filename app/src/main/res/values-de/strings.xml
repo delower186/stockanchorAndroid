@@ -715,4 +715,29 @@
     <string name="premium_setup_text">Dein Kauf wartet. Erstelle dein Konto, um Premium zu nutzen.</string>
     <string name="premium_setup_last_title">Letzter Tag, um Premium einzurichten</string>
     <string name="premium_setup_last_text">Google Play storniert einen unvollständigen Kauf nach 3 Tagen. Erstelle heute dein Konto, um ihn zu behalten.</string>
+    <string name="role_owner">Inhaber</string>
+    <string name="role_admin">Administrator</string>
+    <string name="role_manager">Manager</string>
+    <string name="role_staff">Mitarbeiter</string>
+    <string name="member_disabled">Deaktiviert</string>
+    <string name="subscription_active">Aktiv</string>
+    <string name="subscription_grace">Nachfrist</string>
+    <string name="subscription_canceled">Gekündigt</string>
+    <string name="subscription_on_hold">Ausgesetzt</string>
+    <string name="subscription_paused">Pausiert</string>
+    <string name="subscription_expired">Abgelaufen</string>
+    <string name="subscription_pending">Ausstehend</string>
+    <string name="expense_rent">Miete</string>
+    <string name="expense_salaries">Gehälter</string>
+    <string name="expense_utilities">Nebenkosten</string>
+    <string name="expense_transport">Transport</string>
+    <string name="expense_marketing">Marketing</string>
+    <string name="expense_maintenance">Wartung</string>
+    <string name="expense_supplies">Verbrauchsmaterial</string>
+    <string name="expense_taxes_fees">Steuern &amp; Gebühren</string>
+    <string name="expense_other">Sonstiges</string>
+    <plurals name="n_expense_entries">
+        <item quantity="one">%1$d Eintrag</item>
+        <item quantity="other">%1$d Einträge</item>
+    </plurals>
 </resources>

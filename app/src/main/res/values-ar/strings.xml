@@ -31,7 +31,7 @@
     <string name="per_year">سنويًا</string>
     <string name="per_month">شهريًا</string>
     <string name="create_your_cloud_account">أنشئ حسابك السحابي</string>
-    <string name="stock_anchor_cloud">سحابة مرساة الأسهم</string>
+    <string name="stock_anchor_cloud">سحابة Stock Anchor</string>
     <string name="payment_received_one_last_step">تم استلام الدفع — خطوة أخيرة</string>
     <string name="your_subscription_is_ready_create_an">اشتراكك جاهز. أنشئ حسابًا (أو سجّل الدخول) لربطه بنشاطك التجاري.</string>
     <string name="create_account">إنشاء حساب</string>
@@ -739,4 +739,33 @@
     <string name="premium_setup_text">عملية الشراء بانتظارك. أنشئ حسابك لتبدأ استخدام Premium.</string>
     <string name="premium_setup_last_title">آخر يوم لإعداد Premium</string>
     <string name="premium_setup_last_text">يلغي Google Play أي عملية شراء غير مكتملة بعد 3 أيام. أنشئ حسابك اليوم للاحتفاظ بها.</string>
+    <string name="role_owner">المالك</string>
+    <string name="role_admin">مسؤول</string>
+    <string name="role_manager">مدير</string>
+    <string name="role_staff">موظف</string>
+    <string name="member_disabled">معطّل</string>
+    <string name="subscription_active">نشط</string>
+    <string name="subscription_grace">فترة السماح</string>
+    <string name="subscription_canceled">ملغى</string>
+    <string name="subscription_on_hold">معلّق</string>
+    <string name="subscription_paused">متوقف مؤقتًا</string>
+    <string name="subscription_expired">منتهٍ</string>
+    <string name="subscription_pending">قيد الانتظار</string>
+    <string name="expense_rent">إيجار</string>
+    <string name="expense_salaries">رواتب</string>
+    <string name="expense_utilities">كهرباء وماء وخدمات</string>
+    <string name="expense_transport">نقل</string>
+    <string name="expense_marketing">تسويق</string>
+    <string name="expense_maintenance">صيانة</string>
+    <string name="expense_supplies">مستلزمات</string>
+    <string name="expense_taxes_fees">ضرائب ورسوم</string>
+    <string name="expense_other">أخرى</string>
+    <plurals name="n_expense_entries">
+        <item quantity="zero">لا مصروفات</item>
+        <item quantity="one">مصروف واحد</item>
+        <item quantity="two">مصروفان</item>
+        <item quantity="few">%1$d مصروفات</item>
+        <item quantity="many">%1$d مصروفًا</item>
+        <item quantity="other">%1$d مصروف</item>
+    </plurals>
 </resources>
