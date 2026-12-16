@@ -35,9 +35,18 @@ object Fmt {
 
     fun qty(q: Double): String = compact.format(q)
 
-    fun date(millis: Long): String = SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(millis))
-    fun dateTime(millis: Long): String = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(millis))
-    fun time(millis: Long): String = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(millis))
+    fun date(millis: Long): String = isolate(SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(millis)))
+    fun dateTime(millis: Long): String = isolate(dateTimePlain(millis))
+    fun time(millis: Long): String = isolate(SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(millis)))
+
+    /** For files (CSV): no invisible direction marks. */
+    fun dateTimePlain(millis: Long): String = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(millis))
+
+    /**
+     * Dates follow the phone's locale, so Arabic text can hold an English one, and "16 Dec 2026" then shows as
+     * "Dec 2026 16". Unicode isolate marks (FSI … PDI) keep it in its own order.
+     */
+    internal fun isolate(text: String, rtl: Boolean = I18n.isRtl): String = if (rtl) "\u2068$text\u2069" else text
 
     fun movementLabel(type: String): String = when (type) {
         "purchase" -> str(R.string.purchase)

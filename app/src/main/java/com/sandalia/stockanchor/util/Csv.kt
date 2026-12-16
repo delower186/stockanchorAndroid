@@ -51,12 +51,12 @@ object Csv {
                 }
             CsvExport.SALES -> listOf("invoice_no", "date", "customer_name", "customer_phone", "status", "subtotal", "discount", "total", "cost", "profit") to
                 tx.allSales().sortedByDescending { it.date }.map { s ->
-                    listOf(s.invoiceNo, Fmt.dateTime(s.date), s.customerName, s.customerPhone, s.status, s.subtotal, s.discount, s.total,
+                    listOf(s.invoiceNo, Fmt.dateTimePlain(s.date), s.customerName, s.customerPhone, s.status, s.subtotal, s.discount, s.total,
                         s.totalCost, s.total - s.totalCost)
                 }
             CsvExport.MOVEMENTS -> listOf("date", "product", "warehouse", "type", "quantity", "balance_after", "note", "user") to
                 tx.allMovements().sortedByDescending { it.date }.map { m ->
-                    listOf(Fmt.dateTime(m.date), products[m.productId]?.name, warehouses[m.warehouseId]?.name, m.type, m.quantity,
+                    listOf(Fmt.dateTimePlain(m.date), products[m.productId]?.name, warehouses[m.warehouseId]?.name, m.type, m.quantity,
                         m.balanceAfter, m.note, m.userName)
                 }
         }

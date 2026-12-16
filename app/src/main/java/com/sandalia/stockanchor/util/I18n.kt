@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.LocaleList
 import android.telephony.TelephonyManager
+import android.view.View
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import java.util.Locale
@@ -59,8 +60,13 @@ object I18n {
     @SuppressLint("StaticFieldLeak")
     private lateinit var context: Context
 
+    /** The app's language is written right to left (Arabic). */
+    var isRtl = false
+        private set
+
     fun init(app: Context) {
         context = wrap(app)
+        isRtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
     }
 
     /** The language saved in Settings, or "" for Automatic. */
