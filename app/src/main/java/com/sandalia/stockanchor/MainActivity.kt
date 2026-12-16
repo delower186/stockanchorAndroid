@@ -46,6 +46,9 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // recreate() keeps the old window, which keeps its old direction: without this, changing to or from Arabic
+        // leaves the layout facing the wrong way until the app is restarted.
+        window.decorView.layoutDirection = resources.configuration.layoutDirection
         // Only on a fresh start: a recreated activity (rotation, language change) restores its own screens.
         if (savedInstanceState == null) startRoute = intent?.getStringExtra(EXTRA_ROUTE)
 

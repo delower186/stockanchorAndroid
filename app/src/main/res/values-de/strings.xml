@@ -31,7 +31,7 @@
     <string name="per_year">pro Jahr</string>
     <string name="per_month">pro Monat</string>
     <string name="create_your_cloud_account">Erstelle dein Cloud-Konto</string>
-    <string name="stock_anchor_cloud">Stock-Anker-Cloud</string>
+    <string name="stock_anchor_cloud">Stock Anchor Cloud</string>
     <string name="payment_received_one_last_step">Zahlung erhalten – ein letzter Schritt</string>
     <string name="your_subscription_is_ready_create_an">Dein Abo ist bereit. Erstelle ein Konto (oder melde dich an), um es mit deinem Unternehmen zu verknüpfen.</string>
     <string name="create_account">Konto erstellen</string>
@@ -715,4 +715,31 @@
     <string name="premium_setup_text">Dein Kauf wartet. Erstelle dein Konto, um Premium zu nutzen.</string>
     <string name="premium_setup_last_title">Letzter Tag, um Premium einzurichten</string>
     <string name="premium_setup_last_text">Google Play storniert einen unvollständigen Kauf nach 3 Tagen. Erstelle heute dein Konto, um ihn zu behalten.</string>
+    <string name="role_owner">Inhaber</string>
+    <string name="role_admin">Administrator</string>
+    <string name="role_manager">Manager</string>
+    <string name="role_staff">Mitarbeiter</string>
+    <string name="member_disabled">Deaktiviert</string>
+    <string name="subscription_active">Aktiv</string>
+    <string name="subscription_grace">Nachfrist</string>
+    <string name="subscription_canceled">Gekündigt</string>
+    <string name="subscription_on_hold">Ausgesetzt</string>
+    <string name="subscription_paused">Pausiert</string>
+    <string name="subscription_expired">Abgelaufen</string>
+    <string name="subscription_pending">Ausstehend</string>
+    <string name="expense_rent">Miete</string>
+    <string name="expense_salaries">Gehälter</string>
+    <string name="expense_utilities">Nebenkosten</string>
+    <string name="expense_transport">Transport</string>
+    <string name="expense_marketing">Marketing</string>
+    <string name="expense_maintenance">Wartung</string>
+    <string name="expense_supplies">Verbrauchsmaterial</string>
+    <string name="expense_taxes_fees">Steuern &amp; Gebühren</string>
+    <string name="expense_other">Sonstiges</string>
+    <plurals name="n_expense_entries">
+        <item quantity="one">%1$d Eintrag</item>
+        <item quantity="other">%1$d Einträge</item>
+    </plurals>
+    <string name="choose_product_to_see">Wähle ein Produkt, um Bestand und Details hier zu sehen.</string>
+    <string name="choose_sale_to_see">Wähle einen Verkauf, um die Rechnung hier zu sehen.</string>
 </resources>

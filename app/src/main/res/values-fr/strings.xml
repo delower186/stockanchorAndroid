@@ -721,4 +721,32 @@
     <string name="premium_setup_text">Votre achat vous attend. Créez votre compte pour commencer à utiliser Premium.</string>
     <string name="premium_setup_last_title">Dernier jour pour configurer Premium</string>
     <string name="premium_setup_last_text">Google Play annule un achat inachevé au bout de 3 jours. Créez votre compte aujourd’hui pour le conserver.</string>
+    <string name="role_owner">Propriétaire</string>
+    <string name="role_admin">Administrateur</string>
+    <string name="role_manager">Responsable</string>
+    <string name="role_staff">Personnel</string>
+    <string name="member_disabled">Désactivé</string>
+    <string name="subscription_active">Actif</string>
+    <string name="subscription_grace">Délai de grâce</string>
+    <string name="subscription_canceled">Résilié</string>
+    <string name="subscription_on_hold">Suspendu</string>
+    <string name="subscription_paused">En pause</string>
+    <string name="subscription_expired">Expiré</string>
+    <string name="subscription_pending">En attente</string>
+    <string name="expense_rent">Loyer</string>
+    <string name="expense_salaries">Salaires</string>
+    <string name="expense_utilities">Eau, gaz, électricité</string>
+    <string name="expense_transport">Transport</string>
+    <string name="expense_marketing">Marketing</string>
+    <string name="expense_maintenance">Entretien</string>
+    <string name="expense_supplies">Fournitures</string>
+    <string name="expense_taxes_fees">Taxes et frais</string>
+    <string name="expense_other">Autre</string>
+    <plurals name="n_expense_entries">
+        <item quantity="one">%1$d entrée</item>
+        <item quantity="many">%1$d entrées</item>
+        <item quantity="other">%1$d entrées</item>
+    </plurals>
+    <string name="choose_product_to_see">Choisissez un produit pour voir ici son stock et ses détails.</string>
+    <string name="choose_sale_to_see">Choisissez une vente pour voir ici sa facture.</string>
 </resources>

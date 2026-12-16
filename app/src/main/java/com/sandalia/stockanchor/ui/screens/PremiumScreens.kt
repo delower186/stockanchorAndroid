@@ -8,6 +8,7 @@ import com.sandalia.stockanchor.ui.components.FormField
 import com.sandalia.stockanchor.util.FieldLimit
 import com.sandalia.stockanchor.util.Validate
 import com.sandalia.stockanchor.util.str
+import com.sandalia.stockanchor.util.Labels
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -195,7 +196,7 @@ fun TransfersScreen(onBack: () -> Unit) {
                             Text(Fmt.dateTime(t.date) + (t.note?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text("${Fmt.qty(t.quantity)} ${t.unit}", fontWeight = FontWeight.Bold)
+                        Text(Fmt.qtyUnit(t.quantity, t.unit), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -242,7 +243,7 @@ fun MovementsScreen(productId: Long?, onBack: () -> Unit) {
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text((if (inbound) "+" else "") + Fmt.qty(m.quantity), color = if (inbound) Positive else Coral, fontWeight = FontWeight.Bold)
+                                Text(Fmt.signed(if (inbound) "+" else "", Fmt.qty(m.quantity)), color = if (inbound) Positive else Coral, fontWeight = FontWeight.Bold)
                                 Text(str(R.string.balance_x_x, Fmt.qty(m.balanceAfter), m.unit), style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -441,8 +442,8 @@ fun TeamScreen(onBack: () -> Unit) {
                             Text(m.name.orEmpty(), style = MaterialTheme.typography.titleSmall)
                             Text(m.email.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                RoleBadge(m.role.orEmpty())
-                                if (m.isActive == false) RoleBadge("disabled", Coral)
+                                RoleBadge(Labels.role(m.role.orEmpty()))
+                                if (m.isActive == false) RoleBadge(str(R.string.member_disabled), Coral)
                             }
                         }
                         if (canManage && m.role != "owner") {
@@ -471,7 +472,7 @@ fun TeamScreen(onBack: () -> Unit) {
                     FormField(name, { name = it }, str(R.string.name), singleLine = true, maxLength = FieldLimit.NAME, error = Validate.name(name))
                     if (isNew) FormField(email, { email = it }, str(R.string.email_login), singleLine = true, maxLength = FieldLimit.EMAIL, error = Validate.email(email, required = true), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
                     FormField(password, { password = it }, if (isNew) str(R.string.password_min_8) else str(R.string.new_password_optional), singleLine = true, maxLength = FieldLimit.PASSWORD, error = Validate.password(password, required = isNew))
-                    DropdownField(str(R.string.role), listOf("admin", "manager", "staff"), role, { it.replaceFirstChar { c -> c.uppercase() } }, {
+                    DropdownField(str(R.string.role), listOf("admin", "manager", "staff"), role, Labels::role, {
                         if (it != null) { role = it; perms = roles[it].orEmpty().toSet() }
                     }, Modifier.fillMaxWidth())
                     if (!isNew) Row(verticalAlignment = Alignment.CenterVertically) {

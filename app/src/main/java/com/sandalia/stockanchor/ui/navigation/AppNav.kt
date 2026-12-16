@@ -11,6 +11,9 @@ import com.sandalia.stockanchor.R
 import com.sandalia.stockanchor.util.str
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -37,6 +40,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +56,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.NamedNavArgument
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -59,7 +68,10 @@ import androidx.navigation.navArgument
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sandalia.stockanchor.domain.Perm
 import com.sandalia.stockanchor.ui.components.LocalContainer
+import com.sandalia.stockanchor.ui.components.EmptyState
+import com.sandalia.stockanchor.ui.components.ListDetail
 import com.sandalia.stockanchor.ui.components.LocalOpenPaywall
+import com.sandalia.stockanchor.ui.components.LocalTwoPane
 import com.sandalia.stockanchor.ui.screens.AccountScreen
 import com.sandalia.stockanchor.ui.screens.BackupScreen
 import com.sandalia.stockanchor.ui.screens.CategoriesScreen
@@ -125,6 +137,23 @@ object Routes {
 }
 
 private val MAX_CONTENT_WIDTH = 840.dp
+private val MAX_TWO_PANE_WIDTH = 1400.dp
+private val RAIL_MIN_WIDTH = 600.dp
+private val TWO_PANE_MIN_WIDTH = 720.dp
+/** Phones held sideways are wide but too low for two panes. */
+private val TWO_PANE_MIN_HEIGHT = 480.dp
+
+/**
+ * A screen at a readable width: forms and lists aren't stretched on tablets and unfolded foldables. [wide] screens put
+ * two panes side by side there and may use more of the window.
+ */
+private fun NavGraphBuilder.screen(
+    route: String, arguments: List<NamedNavArgument> = emptyList(), wide: Boolean = false, content: @Composable (NavBackStackEntry) -> Unit,
+) = composable(route, arguments) { entry ->
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.widthIn(max = if (wide && LocalTwoPane.current) MAX_TWO_PANE_WIDTH else MAX_CONTENT_WIDTH)) { content(entry) }
+    }
+}
 
 private data class Tab(val route: String, @StringRes val labelRes: Int, val icon: ImageVector, val selectedIcon: ImageVector) {
     val label: String get() = str(labelRes)
@@ -170,17 +199,41 @@ fun AppNav(startRoute: String?, onStartRouteConsumed: () -> Unit) {
         }
     }
 
-    CompositionLocalProvider(LocalOpenPaywall provides { nav.navigate(Routes.PAYWALL) }) {
+    // Edge-to-edge: landscape cutouts and side navigation bars. The modifier consumes them for every screen below.
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+    ) {
+    // Tabs at the side leave more height for the content on foldables, tablets and phones held sideways.
+    val rail = maxWidth >= RAIL_MIN_WIDTH
+    val twoPane = maxWidth >= TWO_PANE_MIN_WIDTH && maxHeight >= TWO_PANE_MIN_HEIGHT
+    CompositionLocalProvider(LocalOpenPaywall provides { nav.navigate(Routes.PAYWALL) }, LocalTwoPane provides twoPane) {
+        Row(Modifier.fillMaxSize()) {
+        if (rail && showBar) NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
+            Spacer(Modifier.weight(1f))
+            visibleTabs.forEach { tab ->
+                val selected = current == tab.route
+                NavigationRailItem(
+                    selected = selected,
+                    onClick = { nav.switchTab(tab.route) },
+                    icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = tab.label) },
+                    label = { Text(tab.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                    colors = NavigationRailItemDefaults.colors(
+                        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+        }
         Scaffold(
-            // Edge-to-edge: landscape cutouts and side navigation bars. The modifier consumes them for every screen below.
-            modifier = Modifier.background(MaterialTheme.colorScheme.background)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+            modifier = Modifier.weight(1f),
             bottomBar = {
                 // The banner sits in its own strip above the tab bar on browsing screens only (never on forms,
                 // payments, invoices, stock counts, import/export or account screens).
                 Column {
-                    if (current in BANNER_ROUTES) AnchoredBanner(if (showBar) Modifier else Modifier.navigationBarsPadding())
-                if (showBar) NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                    if (current in BANNER_ROUTES) AnchoredBanner(if (showBar && !rail) Modifier else Modifier.navigationBarsPadding())
+                if (showBar && !rail) NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                     visibleTabs.forEach { tab ->
                         val selected = current == tab.route
                         NavigationBarItem(
@@ -202,53 +255,62 @@ fun AppNav(startRoute: String?, onStartRouteConsumed: () -> Unit) {
         ) { inner ->
             // Only the bottom bar is handled here; each screen's own top bar still needs the status bar inset.
             val bottom = PaddingValues(bottom = inner.calculateBottomPadding())
-            // Tablets and unfolded foldables: keep forms and lists at a readable width instead of stretching them.
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            NavHost(nav, startDestination = Routes.DASHBOARD, modifier = Modifier.widthIn(max = MAX_CONTENT_WIDTH).padding(bottom).consumeWindowInsets(bottom)) {
+            NavHost(nav, startDestination = Routes.DASHBOARD, modifier = Modifier.fillMaxSize().padding(bottom).consumeWindowInsets(bottom)) {
                 val back: () -> Unit = { nav.popBackStack() }
 
-                composable(Routes.DASHBOARD) { DashboardScreen(nav) }
-                composable(Routes.PRODUCTS) { ProductsScreen(nav) }
-                composable(Routes.SELL) { SellScreen(onDone = { saleId -> nav.navigate(Routes.invoice(saleId)) }, nav = nav) }
-                composable(Routes.SALES) { SalesScreen(nav) }
-                composable(Routes.MORE) { MoreScreen(nav) }
+                screen(Routes.DASHBOARD, wide = true) { DashboardScreen(nav) }
+                screen(Routes.PRODUCTS, wide = true) {
+                    ListDetail({ id -> nav.navigate(Routes.product(id)) },
+                        list = { selected, open -> ProductsScreen(nav, selected, open) },
+                        detail = { id, close -> ProductDetailScreen(id, nav, close) },
+                        placeholder = { EmptyState(Icons.Outlined.Inventory2, str(R.string.product), str(R.string.choose_product_to_see)) })
+                }
+                screen(Routes.SELL, wide = true) { SellScreen(onDone = { saleId -> nav.navigate(Routes.invoice(saleId)) }, nav = nav) }
+                screen(Routes.SALES, wide = true) {
+                    ListDetail({ id -> nav.navigate(Routes.invoice(id)) },
+                        list = { selected, open -> SalesScreen(nav, selected, open) },
+                        detail = { id, close -> InvoiceScreen(id, close) },
+                        placeholder = { EmptyState(Icons.AutoMirrored.Outlined.ReceiptLong, str(R.string.invoice), str(R.string.choose_sale_to_see)) })
+                }
+                screen(Routes.MORE) { MoreScreen(nav) }
 
-                composable(Routes.PRODUCT_EDIT, listOf(navArgument("id") { type = NavType.LongType })) {
+                screen(Routes.PRODUCT_EDIT, listOf(navArgument("id") { type = NavType.LongType })) {
                     ProductEditScreen(it.arguments?.getLong("id") ?: 0L, back)
                 }
-                composable(Routes.PRODUCT, listOf(navArgument("id") { type = NavType.LongType })) {
+                screen(Routes.PRODUCT, listOf(navArgument("id") { type = NavType.LongType })) {
                     ProductDetailScreen(it.arguments?.getLong("id") ?: 0L, nav)
                 }
-                composable(Routes.CATEGORIES) { CategoriesScreen(back) }
-                composable(Routes.WAREHOUSES) { WarehousesScreen(back) }
-                composable(Routes.SUPPLIERS) { SuppliersScreen(back) }
-                composable(Routes.CUSTOMERS) { CustomersScreen(back, onOpen = { id -> nav.navigate(Routes.customer(id)) }) }
-                composable(Routes.CUSTOMER, listOf(navArgument("id") { type = NavType.LongType })) {
+                screen(Routes.CATEGORIES) { CategoriesScreen(back) }
+                screen(Routes.WAREHOUSES) { WarehousesScreen(back) }
+                screen(Routes.SUPPLIERS) { SuppliersScreen(back) }
+                screen(Routes.CUSTOMERS) { CustomersScreen(back, onOpen = { id -> nav.navigate(Routes.customer(id)) }) }
+                screen(Routes.CUSTOMER, listOf(navArgument("id") { type = NavType.LongType })) {
                     CustomerScreen(it.arguments?.getLong("id") ?: 0L, back, onInvoice = { id -> nav.navigate(Routes.invoice(id)) })
                 }
-                composable(Routes.PURCHASE) { PurchaseScreen(back) }
-                composable(Routes.PURCHASES) { PurchasesScreen(nav) }
-                composable(Routes.INVOICE, listOf(navArgument("id") { type = NavType.LongType })) {
+                screen(Routes.PURCHASE, wide = true) { PurchaseScreen(back) }
+                screen(Routes.PURCHASES) { PurchasesScreen(nav) }
+                screen(Routes.INVOICE, listOf(navArgument("id") { type = NavType.LongType })) {
                     InvoiceScreen(it.arguments?.getLong("id") ?: 0L, back)
                 }
-                composable(Routes.TRANSFERS) { TransfersScreen(back) }
-                composable(Routes.EXPENSES) { ExpensesScreen(back) }
-                composable(Routes.MOVEMENTS, listOf(navArgument("productId") { type = NavType.LongType; defaultValue = -1L })) {
+                screen(Routes.TRANSFERS) { TransfersScreen(back) }
+                screen(Routes.EXPENSES) { ExpensesScreen(back) }
+                screen(Routes.MOVEMENTS, listOf(navArgument("productId") { type = NavType.LongType; defaultValue = -1L })) {
                     MovementsScreen(it.arguments?.getLong("productId")?.takeIf { id -> id > 0 }, back)
                 }
-                composable(Routes.LOW_STOCK) { LowStockScreen(nav) }
-                composable(Routes.DATA) { DataToolsScreen(back) }
-                composable(Routes.TEAM) { TeamScreen(back) }
-                composable(Routes.BACKUPS) { BackupScreen(back) }
-                composable(Routes.PAYWALL) { PaywallScreen(nav) }
-                composable(Routes.ACCOUNT, listOf(navArgument("mode") { type = NavType.StringType; defaultValue = "login" })) {
+                screen(Routes.LOW_STOCK) { LowStockScreen(nav) }
+                screen(Routes.DATA) { DataToolsScreen(back) }
+                screen(Routes.TEAM) { TeamScreen(back) }
+                screen(Routes.BACKUPS) { BackupScreen(back) }
+                screen(Routes.PAYWALL) { PaywallScreen(nav) }
+                screen(Routes.ACCOUNT, listOf(navArgument("mode") { type = NavType.StringType; defaultValue = "login" })) {
                     AccountScreen(it.arguments?.getString("mode") ?: "login", nav)
                 }
-                composable(Routes.SUBSCRIPTION) { SubscriptionScreen(nav) }
-                composable(Routes.SETTINGS) { SettingsScreen(nav) }
-            }
+                screen(Routes.SUBSCRIPTION) { SubscriptionScreen(nav) }
+                screen(Routes.SETTINGS) { SettingsScreen(nav) }
             }
         }
+        }
+    }
     }
 }
 

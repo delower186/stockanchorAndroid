@@ -7,6 +7,7 @@ import com.sandalia.stockanchor.ui.components.FormField
 import com.sandalia.stockanchor.util.FieldLimit
 import com.sandalia.stockanchor.util.Validate
 import com.sandalia.stockanchor.util.str
+import com.sandalia.stockanchor.util.Labels
 import com.sandalia.stockanchor.ui.components.LocalSnackbar
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.CircularProgressIndicator
@@ -710,9 +711,9 @@ fun SubscriptionScreen(nav: NavHostController) {
                 KeyValue(str(R.string.data_stored), if (session.isCloud) str(R.string.cloud_synced) else str(R.string.this_device_only))
                 if (session.loggedIn) {
                     KeyValue(str(R.string.signed_in_as), session.email)
-                    KeyValue(str(R.string.role), session.role.replaceFirstChar { it.uppercase() })
-                    KeyValue(str(R.string.billing), session.plan?.replaceFirstChar { it.uppercase() } ?: "—")
-                    KeyValue(str(R.string.status), session.subscriptionStatus ?: "—")
+                    KeyValue(str(R.string.role), Labels.role(session.role))
+                    KeyValue(str(R.string.billing), session.plan?.let(Labels::plan) ?: "—")
+                    KeyValue(str(R.string.status), session.subscriptionStatus?.let(Labels::subscriptionStatus) ?: "—")
                     session.expiresAt?.let { KeyValue(if (session.subscriptionStatus == "canceled") str(R.string.ends) else str(R.string.renews), Fmt.date(Dates.parse(it))) }
                 }
             }
@@ -775,7 +776,7 @@ fun MoreScreen(nav: NavHostController) {
                     Column(Modifier.weight(1f)) {
                         Text(session.companyName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            if (session.loggedIn) "${session.userName} · ${session.role}" else str(R.string.basic_plan_data_on_this_device),
+                            if (session.loggedIn) "${session.userName} · ${Labels.role(session.role)}" else str(R.string.basic_plan_data_on_this_device),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }

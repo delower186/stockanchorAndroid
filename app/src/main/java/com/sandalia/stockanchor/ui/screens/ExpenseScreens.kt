@@ -5,6 +5,8 @@ import com.sandalia.stockanchor.ui.components.FormField
 import com.sandalia.stockanchor.util.FieldLimit
 import com.sandalia.stockanchor.util.Validate
 import com.sandalia.stockanchor.util.str
+import com.sandalia.stockanchor.util.Labels
+import com.sandalia.stockanchor.util.plural
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -71,9 +73,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 
-/** Suggested categories (same list as the server / web panel); any text is accepted. */
-private val EXPENSE_CATEGORIES = listOf("Rent", "Salaries", "Utilities", "Transport", "Marketing", "Maintenance", "Supplies", "Taxes & fees", "Other")
-
 /* ============================================================ Expenses */
 
 @Composable
@@ -91,6 +90,9 @@ fun ExpensesScreen(onBack: () -> Unit) {
     val canEdit = session.can(Perm.EXPENSES_MANAGE)
     val cur = session.currency
     val total = expenses.sumOf { it.amount }
+    // One row per name shown: "Rent" and a hand-typed translation of it are the same category to the user.
+    val categoryTotals = byCategory.groupBy { Labels.expenseCategory(it.category) }
+        .map { (label, rows) -> label to rows.sumOf { it.total } }.sortedByDescending { it.second }
 
     ScreenScaffold(
         str(R.string.expenses), subtitle = str(R.string.net_profit_gross_profit_expenses), onBack = onBack, busy = runner.busy,
@@ -117,16 +119,16 @@ fun ExpensesScreen(onBack: () -> Unit) {
                 AppCard(Modifier.fillMaxWidth()) {
                     Text(str(R.string.total_expenses_x, period.label.uppercase()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(Fmt.money(cur, total), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.error)
-                    Text("${expenses.size} ${if (expenses.size == 1) "entry" else "entries"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (byCategory.isNotEmpty()) {
+                    Text(plural(R.plurals.n_expense_entries, expenses.size, expenses.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (categoryTotals.isNotEmpty()) {
                         Spacer(Modifier.height(12.dp))
-                        byCategory.forEach { row ->
+                        categoryTotals.forEach { (label, amount) ->
                             Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                                Text(row.category, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                Text(Fmt.money(cur, row.total), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                Text(Fmt.money(cur, amount), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                             }
                             LinearProgressIndicator(
-                                progress = { if (total > 0) (row.total / total).toFloat() else 0f },
+                                progress = { if (total > 0) (amount / total).toFloat() else 0f },
                                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp), color = MaterialTheme.colorScheme.error,
                                 trackColor = MaterialTheme.colorScheme.surfaceVariant, drawStopIndicator = {},
                             )
@@ -141,7 +143,7 @@ fun ExpensesScreen(onBack: () -> Unit) {
                 AppCard(Modifier.fillMaxWidth(), onClick = if (canEdit) ({ editing = e }) else null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(e.category, style = MaterialTheme.typography.titleSmall)
+                            Text(Labels.expenseCategory(e.category), style = MaterialTheme.typography.titleSmall)
                             Text(listOfNotNull(Fmt.dateTime(e.date), e.note, e.userName).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -155,7 +157,7 @@ fun ExpensesScreen(onBack: () -> Unit) {
     editing?.let { e ->
         ExpenseDialog(
             expense = e,
-            suggestions = (used + EXPENSE_CATEGORIES).distinct(),
+            suggestions = (used + Labels.EXPENSE_CATEGORIES).map(Labels::expenseCategory).distinct(),
             currency = cur,
             onDismiss = { editing = null },
             onSave = { saved -> editing = null; runner.run(str(R.string.expense_saved)) { container.repo.saveExpense(saved) } },
@@ -163,7 +165,7 @@ fun ExpensesScreen(onBack: () -> Unit) {
         )
     }
     deleting?.let { e ->
-        ConfirmDialog(str(R.string.delete_expense), str(R.string.x_x_on_x, e.category, Fmt.money(cur, e.amount), Fmt.date(e.date)),
+        ConfirmDialog(str(R.string.delete_expense), str(R.string.x_x_on_x, Labels.expenseCategory(e.category), Fmt.money(cur, e.amount), Fmt.date(e.date)),
             onConfirm = { runner.run(str(R.string.expense_deleted)) { container.repo.deleteExpense(e.id) } }, onDismiss = { deleting = null })
     }
 }
@@ -178,7 +180,7 @@ private fun ExpenseDialog(
     onSave: (ExpenseEntity) -> Unit,
     onDelete: (() -> Unit)?,
 ) {
-    var category by remember { mutableStateOf(expense.category) }
+    var category by remember { mutableStateOf(Labels.expenseCategory(expense.category)) }
     var amount by remember { mutableStateOf(if (expense.amount > 0) Fmt.qty(expense.amount).replace(",", "") else "") }
     var note by remember { mutableStateOf(expense.note.orEmpty()) }
     var date by remember { mutableLongStateOf(expense.date) }
@@ -203,7 +205,7 @@ private fun ExpenseDialog(
         },
         confirmButton = {
             TextButton(enabled = Validate.name(category, FieldLimit.EXPENSE_CATEGORY) == null && Validate.money(amount, required = true, aboveZero = true) == null, onClick = {
-                onSave(expense.copy(category = category, amount = value, note = note, date = date))
+                onSave(expense.copy(category = Labels.expenseCategoryKey(category), amount = value, note = note, date = date))
             }) { Text(str(R.string.save)) }
         },
         dismissButton = {

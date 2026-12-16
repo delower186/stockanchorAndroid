@@ -3,6 +3,26 @@
 All notable changes to the Stock Anchor Android app. Google Play release notes, in every app language, are in
 [`play-release-notes/`](play-release-notes/).
 
+## [Unreleased]
+
+### Added
+- **Foldables and tablets:** tabs move to the side, and wide screens show two panes: products with their details, sales
+  with their invoice, the cart with the payment, stock received with its items, and a two-column Dashboard.
+
+### Fixed
+- Changing the language to or from Arabic now flips the layout right away; it used to need an app restart.
+- The Dashboard chart's bars sat over the wrong days in Arabic.
+- Dates in Arabic were scrambled when the phone's own language isn't Arabic ("16 Dec 2026" showed as "Dec 2026 16"), and so were
+  quantities with a unit, such as "5 pcs", and plus and minus signs ("4+" instead of "+4").
+- On some phones, counts in Arabic, Bengali and Hindi used different digits from the amounts beside them.
+- On wide, low screens the Sell screen's total bar and tabs left almost no room for the cart.
+- Fields in pop-up forms (team member, customer, supplier and others) were narrower than the ones beside them on wide screens.
+- On narrow screens a date could break so that only "AM" or "PM" was on the next line.
+- Invoice PDFs in Arabic are laid out right to left; only the words were Arabic before.
+- The team sign-in screen in Arabic and German translated the Stock Anchor name literally.
+- Suggested expense categories, the expense count, team roles and the plan's billing and status were always in English.
+  Standard categories are still stored in English, so they match the web panel.
+
 ## [1.1.1] - 2026-12-07
 
 Tag `v1.1.1`, versionCode 11.

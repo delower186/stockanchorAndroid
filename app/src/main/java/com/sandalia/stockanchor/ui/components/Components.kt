@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.sandalia.stockanchor.AppContainer
 import com.sandalia.stockanchor.ui.theme.Amber
@@ -160,7 +161,7 @@ fun ScreenScaffold(
                 AnimatedVisibility(busy) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             }
         },
-        snackbarHost = { SnackbarHost(LocalSnackbar.current) },
+        snackbarHost = { if (!LocalInDetailPane.current) SnackbarHost(LocalSnackbar.current) },
         floatingActionButton = floatingActionButton,
         bottomBar = bottomBar,
         containerColor = MaterialTheme.colorScheme.background,
@@ -169,8 +170,8 @@ fun ScreenScaffold(
 }
 
 @Composable
-fun AppCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+fun AppCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, selected: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    val colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
     if (onClick != null) {
         Card(onClick = onClick, modifier = modifier, colors = colors, elevation = CardDefaults.cardElevation(0.5.dp)) {
             Column(Modifier.padding(16.dp), content = content)
@@ -382,7 +383,7 @@ fun StockPill(quantity: Double, threshold: Double, unit: String) {
     }
     Surface(shape = RoundedCornerShape(50), color = bg) {
         Text(
-            "${com.sandalia.stockanchor.util.Fmt.qty(quantity)} $unit",
+            com.sandalia.stockanchor.util.Fmt.qtyUnit(quantity, unit),
             Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             style = MaterialTheme.typography.labelMedium,
             color = fg,
@@ -412,7 +413,9 @@ fun BarChart(values: List<Double>, labels: List<String>, modifier: Modifier = Mo
             val gap = 6.dp.toPx()
             val barW = ((size.width - gap * (values.size - 1)) / values.size).coerceAtLeast(2f)
             values.forEachIndexed { i, v ->
-                val x = i * (barW + gap)
+                // Right-to-left (Arabic) starts from the right, like the labels below; Canvas doesn't mirror by itself.
+                val start = i * (barW + gap)
+                val x = if (layoutDirection == LayoutDirection.Rtl) size.width - barW - start else start
                 drawRoundRect(track, Offset(x, 0f), Size(barW, size.height), CornerRadius(barW / 3, barW / 3))
                 val h = (v / max * size.height).toFloat().coerceAtLeast(if (v > 0) 4f else 0f)
                 drawRoundRect(barColor, Offset(x, size.height - h), Size(barW, h), CornerRadius(barW / 3, barW / 3))

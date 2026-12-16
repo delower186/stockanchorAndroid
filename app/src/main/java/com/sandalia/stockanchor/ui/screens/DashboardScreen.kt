@@ -75,6 +75,7 @@ import com.sandalia.stockanchor.ui.components.AppCard
 import com.sandalia.stockanchor.ui.components.BarChart
 import com.sandalia.stockanchor.ui.components.LocalContainer
 import com.sandalia.stockanchor.ui.components.LocalOpenPaywall
+import com.sandalia.stockanchor.ui.components.LocalTwoPane
 import com.sandalia.stockanchor.ui.components.PremiumChip
 import com.sandalia.stockanchor.ui.components.SectionTitle
 import com.sandalia.stockanchor.ui.components.StatCard
@@ -167,6 +168,88 @@ fun DashboardScreen(nav: NavHostController) {
     val cur = session.currency
     val canReports = session.can(Perm.REPORTS_VIEW)
 
+    val twoPane = LocalTwoPane.current
+
+    val hero: @Composable () -> Unit = {
+        HeroCard(state, cur, showNet = session.premiumActive)
+    }
+    val stockStats: @Composable () -> Unit = {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatCard(str(R.string.total_stock), Fmt.qty(state.stock.quantity), Icons.Filled.Inventory, Teal, Modifier.weight(1f),
+                caption = str(R.string.x_in_x, Fmt.qty(state.stockIn), state.period.label.lowercase()))
+            StatCard(str(R.string.stock_value), Fmt.moneyShort(cur, state.stock.costValue), Icons.Filled.Warehouse, MaterialTheme.colorScheme.primary,
+                Modifier.weight(1f), caption = str(R.string.retail_x, Fmt.moneyShort(cur, state.stock.retailValue)))
+        }
+    }
+    val tradeStats: @Composable () -> Unit = {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatCard(str(R.string.purchases), Fmt.moneyShort(cur, state.purchases), Icons.Filled.LocalShipping, Amber, Modifier.weight(1f),
+                caption = state.period.label)
+            StatCard(str(R.string.items_sold), Fmt.qty(state.itemsSold), Icons.Filled.ShoppingCart, Positive, Modifier.weight(1f),
+                caption = plural(R.plurals.n_invoices, state.totals.salesCount, state.totals.salesCount))
+        }
+    }
+    val chart: @Composable () -> Unit = {
+        AppCard(Modifier.fillMaxWidth()) {
+            Text(str(R.string.revenue), style = MaterialTheme.typography.titleMedium)
+            Text(
+                when (state.period) { Period.DAY -> str(R.string.by_hour_today); Period.MONTH -> str(R.string.by_day_this_month); Period.YEAR -> str(R.string.by_month_this_year) },
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(14.dp))
+            BarChart(state.chartValues, state.chartLabels)
+        }
+    }
+    val canSell = session.can(Perm.SALES_CREATE)
+    val canPurchase = session.can(Perm.PURCHASES_CREATE)
+    val canCatalog = session.can(Perm.CATALOG_MANAGE)
+    val hasActions = canSell || canPurchase || canCatalog
+    val quickActions: @Composable () -> Unit = {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (canSell) QuickAction(str(R.string.new_sale), Icons.Filled.PointOfSale, Modifier.weight(1f)) { nav.navigate(Routes.SELL) }
+            if (canPurchase) QuickAction(str(R.string.add_stock), Icons.Filled.AddBox, Modifier.weight(1f)) { nav.navigate(Routes.PURCHASE) }
+            if (canCatalog) QuickAction(str(R.string.product), Icons.Filled.Inventory, Modifier.weight(1f)) { nav.navigate(Routes.productEdit()) }
+        }
+    }
+    val lowStock: @Composable () -> Unit = {
+        Column {
+            SectionTitle(str(R.string.low_stock), action = {
+                if (session.premiumActive && state.lowStock.isNotEmpty()) TextButton(onClick = { nav.navigate(Routes.LOW_STOCK) }) { Text(str(R.string.see_all)) }
+            })
+            if (!session.premiumActive) {
+                AppCard(Modifier.fillMaxWidth(), onClick = openPaywall) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Warning, null, tint = Amber)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(str(R.string.low_stock_channel), style = MaterialTheme.typography.titleSmall)
+                            Text(str(R.string.get_notified_before_you_run_out), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        PremiumChip()
+                    }
+                }
+            } else if (state.lowStock.isEmpty()) {
+                AppCard(Modifier.fillMaxWidth()) {
+                    Text(str(R.string.all_products_are_above_their_minimum), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                AppCard(Modifier.fillMaxWidth()) {
+                    state.lowStock.take(5).forEach { p ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(p.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                                Text(str(R.string.min_x_x, Fmt.qty(p.lowStockThreshold), p.unit), style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            StockPill(p.quantity, p.lowStockThreshold, p.unit)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -230,85 +313,23 @@ fun DashboardScreen(nav: NavHostController) {
                 }
             }
         }
+        }
 
-        item { HeroCard(state, cur, showNet = session.premiumActive) }
-
-        item {
+        // Room for two columns: figures beside the chart, actions and low stock.
+        if (twoPane && canReports) item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard(str(R.string.total_stock), Fmt.qty(state.stock.quantity), Icons.Filled.Inventory, Teal, Modifier.weight(1f),
-                    caption = str(R.string.x_in_x, Fmt.qty(state.stockIn), state.period.label.lowercase()))
-                StatCard(str(R.string.stock_value), Fmt.moneyShort(cur, state.stock.costValue), Icons.Filled.Warehouse, MaterialTheme.colorScheme.primary,
-                    Modifier.weight(1f), caption = str(R.string.retail_x, Fmt.moneyShort(cur, state.stock.retailValue)))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { hero(); stockStats(); tradeStats() }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { chart(); if (hasActions) quickActions(); lowStock() }
             }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard(str(R.string.purchases), Fmt.moneyShort(cur, state.purchases), Icons.Filled.LocalShipping, Amber, Modifier.weight(1f),
-                    caption = state.period.label)
-                StatCard(str(R.string.items_sold), Fmt.qty(state.itemsSold), Icons.Filled.ShoppingCart, Positive, Modifier.weight(1f),
-                    caption = plural(R.plurals.n_invoices, state.totals.salesCount, state.totals.salesCount))
+        } else {
+            if (canReports) {
+                item { hero() }
+                item { stockStats() }
+                item { tradeStats() }
+                item { chart() }
             }
-        }
-
-        item {
-            AppCard(Modifier.fillMaxWidth()) {
-                Text(str(R.string.revenue), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    when (state.period) { Period.DAY -> str(R.string.by_hour_today); Period.MONTH -> str(R.string.by_day_this_month); Period.YEAR -> str(R.string.by_month_this_year) },
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(14.dp))
-                BarChart(state.chartValues, state.chartLabels)
-            }
-        }
-        }
-
-        val canSell = session.can(Perm.SALES_CREATE)
-        val canPurchase = session.can(Perm.PURCHASES_CREATE)
-        val canCatalog = session.can(Perm.CATALOG_MANAGE)
-        if (canSell || canPurchase || canCatalog) item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (canSell) QuickAction(str(R.string.new_sale), Icons.Filled.PointOfSale, Modifier.weight(1f)) { nav.navigate(Routes.SELL) }
-                if (canPurchase) QuickAction(str(R.string.add_stock), Icons.Filled.AddBox, Modifier.weight(1f)) { nav.navigate(Routes.PURCHASE) }
-                if (canCatalog) QuickAction(str(R.string.product), Icons.Filled.Inventory, Modifier.weight(1f)) { nav.navigate(Routes.productEdit()) }
-            }
-        }
-
-        item {
-            SectionTitle(str(R.string.low_stock), action = {
-                if (session.premiumActive && state.lowStock.isNotEmpty()) TextButton(onClick = { nav.navigate(Routes.LOW_STOCK) }) { Text(str(R.string.see_all)) }
-            })
-            if (!session.premiumActive) {
-                AppCard(Modifier.fillMaxWidth(), onClick = openPaywall) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Warning, null, tint = Amber)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(str(R.string.low_stock_channel), style = MaterialTheme.typography.titleSmall)
-                            Text(str(R.string.get_notified_before_you_run_out), style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        PremiumChip()
-                    }
-                }
-            } else if (state.lowStock.isEmpty()) {
-                AppCard(Modifier.fillMaxWidth()) {
-                    Text(str(R.string.all_products_are_above_their_minimum), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            } else {
-                AppCard(Modifier.fillMaxWidth()) {
-                    state.lowStock.take(5).forEach { p ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(p.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                                Text(str(R.string.min_x_x, Fmt.qty(p.lowStockThreshold), p.unit), style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            StockPill(p.quantity, p.lowStockThreshold, p.unit)
-                        }
-                    }
-                }
-            }
+            if (hasActions) item { quickActions() }
+            item { lowStock() }
         }
     }
 }
@@ -336,7 +357,7 @@ private fun HeroCard(state: DashboardState, cur: String, showNet: Boolean) {
             // Expenses / net profit are Premium.
             if (showNet) Spacer(Modifier.height(10.dp))
             if (showNet) Row {
-                HeroMetric(str(R.string.expenses), "−" + Fmt.money(cur, state.expenses), Color.White, Icons.Filled.Payments, Modifier.weight(1f))
+                HeroMetric(str(R.string.expenses), Fmt.signed("−", Fmt.money(cur, state.expenses)), Color.White, Icons.Filled.Payments, Modifier.weight(1f))
                 HeroMetric(
                     if (state.netProfit >= 0) str(R.string.net_profit) else str(R.string.net_loss), Fmt.money(cur, state.netProfit),
                     if (state.netProfit >= 0) TealLight else Color(0xFFFF9A9E), Icons.Filled.AccountBalanceWallet, Modifier.weight(1f),
@@ -345,8 +366,8 @@ private fun HeroCard(state: DashboardState, cur: String, showNet: Boolean) {
             Spacer(Modifier.height(10.dp))
             Surface(color = Color.White.copy(alpha = 0.1f), shape = RoundedCornerShape(50)) {
                 Text(
-                    str(R.string.x_sales_margin_x, state.totals.salesCount, "%.1f".format(state.margin)) +
-                        if (showNet) str(R.string.net_x, "%.1f".format(state.netMargin)) else "",
+                    str(R.string.x_sales_margin_x, state.totals.salesCount, Fmt.isolate("%.1f".format(state.margin))) +
+                        if (showNet) str(R.string.net_x, Fmt.isolate("%.1f".format(state.netMargin))) else "",
                     Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                     style = MaterialTheme.typography.labelMedium, color = Color.White,
                 )
@@ -369,7 +390,7 @@ private fun HeroMetric(label: String, value: String, color: Color, icon: ImageVe
 
 @Composable
 private fun QuickAction(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick, modifier = modifier.height(52.dp), shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(6.dp)) {
-        Icon(icon, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(label, maxLines = 1)
+    FilledTonalButton(onClick = onClick, modifier = modifier.height(52.dp), shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)) {
+        Icon(icon, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
