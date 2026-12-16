@@ -74,6 +74,7 @@ import com.sandalia.stockanchor.domain.Perm
 import com.sandalia.stockanchor.ui.components.AppCard
 import com.sandalia.stockanchor.ui.components.DropdownField
 import com.sandalia.stockanchor.ui.components.EmptyState
+import com.sandalia.stockanchor.ui.components.FormColumns
 import com.sandalia.stockanchor.ui.components.KeyValue
 import com.sandalia.stockanchor.ui.components.LocalContainer
 import com.sandalia.stockanchor.ui.components.LocalOpenPaywall
@@ -194,11 +195,7 @@ fun SellScreen(onDone: (Long) -> Unit, nav: NavHostController) {
             }
         },
     ) { pad ->
-        LazyColumn(
-            Modifier.padding(pad).fillMaxSize().imePadding(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        FormColumns(pad, first = {
             item {
                 AppCard(Modifier.fillMaxWidth()) {
                     if (session.premiumActive) CustomerPicker(vm.customer, { vm.customer = it }, canAdd = session.can(Perm.SALES_CREATE))
@@ -245,12 +242,13 @@ fun SellScreen(onDone: (Long) -> Unit, nav: NavHostController) {
                     }
                 }
             }
-            if (vm.lines.isEmpty()) item {
-                EmptyState(Icons.Filled.AddShoppingCart, str(R.string.cart_is_empty), str(R.string.add_products_to_start_a_sale))
-            }
             itemsIndexed(vm.lines, key = { _, l -> l.productId }) { i, line ->
                 CartLineCard(line, session.currency, str(R.string.price), onQty = { vm.setQty(i, it) }, onAmount = { vm.setAmount(i, it) },
                     availableHere = availableHere(line) ?: line.available)
+            }
+        }, second = {
+            if (vm.lines.isEmpty()) item {
+                EmptyState(Icons.Filled.AddShoppingCart, str(R.string.cart_is_empty), str(R.string.add_products_to_start_a_sale))
             }
             if (vm.lines.isNotEmpty()) item {
                 AppCard(Modifier.fillMaxWidth()) {
@@ -259,7 +257,7 @@ fun SellScreen(onDone: (Long) -> Unit, nav: NavHostController) {
                     FormField(vm.note, { vm.note = it }, str(R.string.note_optional), Modifier.fillMaxWidth(), maxLength = FieldLimit.NOTE)
                     Spacer(Modifier.height(8.dp))
                     KeyValue(str(R.string.subtotal), Fmt.money(session.currency, subtotal))
-                    if (discount > 0) KeyValue(str(R.string.discount), "-" + Fmt.money(session.currency, discount))
+                    if (discount > 0) KeyValue(str(R.string.discount), Fmt.signed("-", Fmt.money(session.currency, discount)))
                     KeyValue(str(R.string.total), Fmt.money(session.currency, total), strong = true)
                     val profit = total - vm.lines.sumOf { it.quantity * it.unitCost }
                     KeyValue(str(R.string.estimated_profit), Fmt.money(session.currency, profit),
@@ -287,7 +285,7 @@ fun SellScreen(onDone: (Long) -> Unit, nav: NavHostController) {
                         valueColor = if (paidMinor < totalMinor) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary)
                 }
             }
-        }
+        })
     }
 
     if (picking) ProductPickerSheet(vm.warehouseId, showCost = false, onlyWarehouse = true, onPick = { vm.add(it, purchase = false); picking = false }, onDismiss = { picking = false })
@@ -321,7 +319,7 @@ private fun CartLineCard(
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            "${Fmt.qty(line.quantity)} ${line.unit} × ${Fmt.money(currency, line.unitAmount)} = ${Fmt.money(currency, line.lineTotal)}",
+            Fmt.isolate("${Fmt.qty(line.quantity)} ${line.unit} × ${Fmt.money(currency, line.unitAmount)} = ${Fmt.money(currency, line.lineTotal)}"),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -376,7 +374,7 @@ fun PurchaseScreen(onBack: () -> Unit) {
             }
         },
     ) { pad ->
-        LazyColumn(Modifier.padding(pad).fillMaxSize().imePadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        FormColumns(pad, first = {
             item {
                 AppCard(Modifier.fillMaxWidth()) {
                     DropdownField(str(R.string.receive_into_warehouse), warehouses, warehouses.firstOrNull { it.id == vm.warehouseId }, { it.name },
@@ -417,13 +415,14 @@ fun PurchaseScreen(onBack: () -> Unit) {
                     }, modifier = Modifier.height(48.dp)) { Icon(Icons.Filled.QrCodeScanner, str(R.string.scan)) }
                 }
             }
+        }, second = {
             if (vm.lines.isEmpty()) item {
                 EmptyState(Icons.Filled.LocalShipping, str(R.string.no_items_yet), str(R.string.add_the_products_you_received_stock))
             }
             itemsIndexed(vm.lines, key = { _, l -> l.productId }) { i, line ->
                 CartLineCard(line, session.currency, str(R.string.unit_cost), onQty = { vm.setQty(i, it) }, onAmount = { vm.setAmount(i, it) })
             }
-        }
+        })
     }
 
     if (picking) ProductPickerSheet(vm.warehouseId, showCost = true, supplierFirst = supplierFilter, onPick = { vm.add(it, purchase = true); picking = false }, onDismiss = { picking = false })

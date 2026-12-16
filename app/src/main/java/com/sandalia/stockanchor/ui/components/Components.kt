@@ -161,7 +161,7 @@ fun ScreenScaffold(
                 AnimatedVisibility(busy) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             }
         },
-        snackbarHost = { SnackbarHost(LocalSnackbar.current) },
+        snackbarHost = { if (!LocalInDetailPane.current) SnackbarHost(LocalSnackbar.current) },
         floatingActionButton = floatingActionButton,
         bottomBar = bottomBar,
         containerColor = MaterialTheme.colorScheme.background,
@@ -170,8 +170,8 @@ fun ScreenScaffold(
 }
 
 @Composable
-fun AppCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+fun AppCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, selected: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    val colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
     if (onClick != null) {
         Card(onClick = onClick, modifier = modifier, colors = colors, elevation = CardDefaults.cardElevation(0.5.dp)) {
             Column(Modifier.padding(16.dp), content = content)
@@ -383,7 +383,7 @@ fun StockPill(quantity: Double, threshold: Double, unit: String) {
     }
     Surface(shape = RoundedCornerShape(50), color = bg) {
         Text(
-            "${com.sandalia.stockanchor.util.Fmt.qty(quantity)} $unit",
+            com.sandalia.stockanchor.util.Fmt.qtyUnit(quantity, unit),
             Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             style = MaterialTheme.typography.labelMedium,
             color = fg,

@@ -377,7 +377,7 @@
     <string name="synced">تمت المزامنة</string>
     <string name="sync_now">مزامنة الآن</string>
     <string name="total_stock">إجمالي المخزون</string>
-    <string name="x_in_x">+%1$s · %2$s</string>
+    <string name="x_in_x">\u2068+%1$s\u2069 · %2$s</string>
     <string name="stock_value">قيمة المخزون</string>
     <string name="retail_x">بسعر البيع %1$s</string>
     <string name="items_sold">الأصناف المباعة</string>
@@ -485,7 +485,7 @@
     <string name="generated_by_stock_anchor_page_x">أُنشئت بواسطة Stock Anchor  •  صفحة %1$s من %2$s</string>
     <string name="customer_x_x">العميل: %1$s%2$s</string>
     <string name="subtotal_x">المجموع الفرعي: %1$s</string>
-    <string name="discount_x">الخصم: -%1$s</string>
+    <string name="discount_x">الخصم: \u2068-%1$s\u2069</string>
     <string name="total_x">الإجمالي: %1$s</string>
     <string name="cancelled_2">** ملغاة **</string>
     <string name="server_error_x">خطأ في الخادم (%1$s)</string>
@@ -501,7 +501,7 @@
     <string name="something_went_wrong">حدث خطأ ما</string>
     <string name="clear">مسح</string>
     <string name="x_x_x_left_min_x">%1$s: تبقى %2$s %3$s (الحد الأدنى %4$s)</string>
-    <string name="x_more">+%1$s أخرى</string>
+    <string name="x_more">\u2068+%1$s\u2069 أخرى</string>
     <string name="name_sku_or_barcode">الاسم أو SKU أو الباركود</string>
     <string name="no_products_in_this_warehouse_yet">لا توجد منتجات في هذا المستودع بعد.</string>
     <string name="no_products_from_this_supplier">لا توجد منتجات مرتبطة بهذا المورد. عيّن المورد في المنتج أو اختر بدون مورد.</string>
@@ -768,4 +768,6 @@
         <item quantity="many">%1$d مصروفًا</item>
         <item quantity="other">%1$d مصروف</item>
     </plurals>
+    <string name="choose_product_to_see">اختر منتجًا لعرض مخزونه وتفاصيله هنا.</string>
+    <string name="choose_sale_to_see">اختر عملية بيع لعرض فاتورتها هنا.</string>
 </resources>

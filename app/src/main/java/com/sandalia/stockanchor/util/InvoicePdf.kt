@@ -156,7 +156,7 @@ object InvoicePdf {
             y += if (big) 26 else 20
         }
         row(str(R.string.subtotal), Fmt.money(currency, sale.subtotal))
-        if (sale.discount > 0) row(str(R.string.discount), "-" + Fmt.money(currency, sale.discount))
+        if (sale.discount > 0) row(str(R.string.discount), Fmt.signed("-", Fmt.money(currency, sale.discount)))
         c.drawRoundRect(RectF(310f, y - 4, W - M, y + 30), 6f, 6f, fill(navy))
         c.drawText(str(R.string.label_total), 322f, y + 18, paint(12f, Color.WHITE, bold = true))
         c.drawText(Fmt.money(currency, sale.total), W - M - 10, y + 19, paint(15f, Color.WHITE, bold = true, align = Paint.Align.RIGHT))

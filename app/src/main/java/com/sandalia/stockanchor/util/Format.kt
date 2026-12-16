@@ -18,35 +18,44 @@ object Fmt {
     private val compact = DecimalFormat("#,##0.##")
 
     fun money(symbol: String, amount: Double): String {
-        val sign = if (amount < 0) "-" else ""
-        return "$sign$symbol${money.format(kotlin.math.abs(amount))}"
+        val text = "$symbol${money.format(kotlin.math.abs(amount))}"
+        return if (amount < 0) signed("-", text) else text
     }
 
     /** 1.2K / 3.4M for dashboard tiles. */
     fun moneyShort(symbol: String, amount: Double): String {
         val abs = kotlin.math.abs(amount)
-        val sign = if (amount < 0) "-" else ""
-        return when {
-            abs >= 1_000_000 -> "$sign$symbol${compact.format(abs / 1_000_000)}M"
-            abs >= 100_000 -> "$sign$symbol${compact.format(abs / 1_000)}K"
-            else -> money(symbol, amount)
+        val text = when {
+            abs >= 1_000_000 -> "$symbol${compact.format(abs / 1_000_000)}M"
+            abs >= 100_000 -> "$symbol${compact.format(abs / 1_000)}K"
+            else -> return money(symbol, amount)
         }
+        return if (amount < 0) signed("-", text) else text
     }
+
+    /** [text] with a plus or minus in front, which right-to-left text would otherwise move behind it ("4+"). */
+    fun signed(sign: String, text: String): String = isolate(sign + text)
 
     fun qty(q: Double): String = compact.format(q)
 
-    fun date(millis: Long): String = isolate(SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(millis)))
-    fun dateTime(millis: Long): String = isolate(dateTimePlain(millis))
-    fun time(millis: Long): String = isolate(SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(millis)))
+    /** "5 pcs"; units are often typed in Latin letters, so this needs the same protection as dates. */
+    fun qtyUnit(q: Double, unit: String): String = isolate("${qty(q)} $unit")
 
-    /** For files (CSV): no invisible direction marks. */
+    fun date(millis: Long): String = display(SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(millis)))
+    fun dateTime(millis: Long): String = display(dateTimePlain(millis))
+    fun time(millis: Long): String = display(SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(millis)))
+
+    /** On screen a date stays on one line: on a narrow screen it moves to the next line whole, not just its "AM". */
+    private fun display(date: String): String = isolate(date.replace(' ', '\u00A0'))
+
+    /** For files (CSV): no invisible direction marks or special spaces. */
     fun dateTimePlain(millis: Long): String = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(millis))
 
     /**
      * Dates follow the phone's locale, so Arabic text can hold an English one, and "16 Dec 2026" then shows as
      * "Dec 2026 16". Unicode isolate marks (FSI … PDI) keep it in its own order.
      */
-    internal fun isolate(text: String, rtl: Boolean = I18n.isRtl): String = if (rtl) "\u2068$text\u2069" else text
+    fun isolate(text: String, rtl: Boolean = I18n.isRtl): String = if (rtl) "\u2068$text\u2069" else text
 
     fun movementLabel(type: String): String = when (type) {
         "purchase" -> str(R.string.purchase)

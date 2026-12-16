@@ -109,9 +109,12 @@ object I18n {
         activity.recreate()
     }
 
-    fun string(@StringRes id: Int, vararg args: Any?): String = context.getString(id, *args)
+    // Formatted with the phone's locale, like every other number in the app: the resources' own locale gives counts
+    // Arabic digits ("٥") on some Android versions, next to amounts written with "5".
+    fun string(@StringRes id: Int, vararg args: Any?): String = String.format(Locale.getDefault(), context.getString(id), *args)
 
-    fun plural(@PluralsRes id: Int, count: Int, vararg args: Any?): String = context.resources.getQuantityString(id, count, *args)
+    fun plural(@PluralsRes id: Int, count: Int, vararg args: Any?): String =
+        String.format(Locale.getDefault(), context.resources.getQuantityString(id, count), *args)
 }
 
 /** Translated text in the app's language, usable in and outside Compose. */

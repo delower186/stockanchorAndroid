@@ -196,7 +196,7 @@ fun TransfersScreen(onBack: () -> Unit) {
                             Text(Fmt.dateTime(t.date) + (t.note?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text("${Fmt.qty(t.quantity)} ${t.unit}", fontWeight = FontWeight.Bold)
+                        Text(Fmt.qtyUnit(t.quantity, t.unit), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -243,7 +243,7 @@ fun MovementsScreen(productId: Long?, onBack: () -> Unit) {
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text((if (inbound) "+" else "") + Fmt.qty(m.quantity), color = if (inbound) Positive else Coral, fontWeight = FontWeight.Bold)
+                                Text(Fmt.signed(if (inbound) "+" else "", Fmt.qty(m.quantity)), color = if (inbound) Positive else Coral, fontWeight = FontWeight.Bold)
                                 Text(str(R.string.balance_x_x, Fmt.qty(m.balanceAfter), m.unit), style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }

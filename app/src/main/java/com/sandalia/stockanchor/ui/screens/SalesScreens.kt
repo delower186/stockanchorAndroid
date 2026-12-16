@@ -98,7 +98,7 @@ private enum class SaleRange(@StringRes val labelRes: Int) {
 }
 
 @Composable
-fun SalesScreen(nav: NavHostController) {
+fun SalesScreen(nav: NavHostController, selectedId: Long? = null, onOpen: (Long) -> Unit = { nav.navigate(Routes.invoice(it)) }) {
     val container = LocalContainer.current
     val session by container.session.state.collectAsStateWithLifecycle()
     val openPaywall = LocalOpenPaywall.current
@@ -154,7 +154,7 @@ fun SalesScreen(nav: NavHostController) {
                 LazyColumn(contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(sales, key = { it.id }) { s ->
                         val cancelled = s.status == SaleStatus.CANCELLED
-                        AppCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(Routes.invoice(s.id)) }) {
+                        AppCard(Modifier.fillMaxWidth(), onClick = { onOpen(s.id) }, selected = s.id == selectedId) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(s.customerName.ifBlank { str(R.string.walk_in_customer) }, style = MaterialTheme.typography.titleSmall)
@@ -244,7 +244,7 @@ fun InvoiceScreen(saleId: Long, onBack: () -> Unit) {
                             }
                             Spacer(Modifier.height(8.dp))
                             KeyValue(str(R.string.subtotal), Fmt.money(session.currency, s.subtotal))
-                            if (s.discount > 0) KeyValue(str(R.string.discount), "-" + Fmt.money(session.currency, s.discount))
+                            if (s.discount > 0) KeyValue(str(R.string.discount), Fmt.signed("-", Fmt.money(session.currency, s.discount)))
                             KeyValue(str(R.string.total), Fmt.money(session.currency, s.total), strong = true)
                             KeyValue(str(R.string.paid), Fmt.money(session.currency, Money.fromMinor(s.amountPaid)))
                             if (!cancelled) KeyValue(str(R.string.due), Fmt.money(session.currency, Money.fromMinor(s.amountDue)), strong = s.amountDue > 0,

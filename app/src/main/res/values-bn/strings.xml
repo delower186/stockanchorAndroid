@@ -740,4 +740,6 @@
         <item quantity="one">%1$dটি খরচ</item>
         <item quantity="other">%1$dটি খরচ</item>
     </plurals>
+    <string name="choose_product_to_see">স্টক ও বিস্তারিত এখানে দেখতে একটি পণ্য বেছে নিন।</string>
+    <string name="choose_sale_to_see">ইনভয়েস এখানে দেখতে একটি বিক্রয় বেছে নিন।</string>
 </resources>

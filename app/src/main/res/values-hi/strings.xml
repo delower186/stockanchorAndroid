@@ -740,4 +740,6 @@
         <item quantity="one">%1$d खर्च</item>
         <item quantity="other">%1$d खर्च</item>
     </plurals>
+    <string name="choose_product_to_see">स्टॉक और विवरण यहाँ देखने के लिए कोई उत्पाद चुनें।</string>
+    <string name="choose_sale_to_see">इनवॉइस यहाँ देखने के लिए कोई बिक्री चुनें।</string>
 </resources>

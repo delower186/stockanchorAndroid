@@ -46,7 +46,7 @@ import com.sandalia.stockanchor.util.str
  * receives the one number the person picks.
  */
 @Composable
-fun PhoneField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier) {
+fun PhoneField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier.fillMaxWidth()) {
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }

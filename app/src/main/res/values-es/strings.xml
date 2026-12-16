@@ -747,4 +747,6 @@
         <item quantity="many">%1$d registros</item>
         <item quantity="other">%1$d registros</item>
     </plurals>
+    <string name="choose_product_to_see">Elige un producto para ver aquí su stock y sus detalles.</string>
+    <string name="choose_sale_to_see">Elige una venta para ver aquí su factura.</string>
 </resources>

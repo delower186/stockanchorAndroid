@@ -740,4 +740,6 @@
         <item quantity="one">%1$d entry</item>
         <item quantity="other">%1$d entries</item>
     </plurals>
+    <string name="choose_product_to_see">Choose a product to see its stock and details here.</string>
+    <string name="choose_sale_to_see">Choose a sale to see its invoice here.</string>
 </resources>

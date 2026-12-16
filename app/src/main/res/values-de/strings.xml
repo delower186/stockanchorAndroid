@@ -740,4 +740,6 @@
         <item quantity="one">%1$d Eintrag</item>
         <item quantity="other">%1$d Einträge</item>
     </plurals>
+    <string name="choose_product_to_see">Wähle ein Produkt, um Bestand und Details hier zu sehen.</string>
+    <string name="choose_sale_to_see">Wähle einen Verkauf, um die Rechnung hier zu sehen.</string>
 </resources>

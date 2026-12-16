@@ -94,7 +94,7 @@ import kotlinx.coroutines.launch
 /* ============================================================ Product list */
 
 @Composable
-fun ProductsScreen(nav: NavHostController) {
+fun ProductsScreen(nav: NavHostController, selectedId: Long? = null, onOpen: (Long) -> Unit = { nav.navigate(Routes.product(it)) }) {
     val container = LocalContainer.current
     val session by container.session.state.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
@@ -136,7 +136,7 @@ fun ProductsScreen(nav: NavHostController) {
                         if (!session.premiumActive) openPaywall() else scope.launch {
                             val code = BarcodeScanner.scan(context) ?: return@launch
                             val p = container.repo.findByCode(code)
-                            if (p != null) nav.navigate(Routes.product(p.id)) else { query = code; runner.toast(str(R.string.no_product_with_barcode_x, code)) }
+                            if (p != null) onOpen(p.id) else { query = code; runner.toast(str(R.string.no_product_with_barcode_x, code)) }
                         }
                     }) { Icon(Icons.Filled.QrCodeScanner, str(R.string.scan)) }
                 })
@@ -178,7 +178,7 @@ fun ProductsScreen(nav: NavHostController) {
             } else {
                 LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(products, key = { it.id }) { p ->
-                        AppCard(Modifier.fillMaxWidth(), onClick = { nav.navigate(Routes.product(p.id)) }) {
+                        AppCard(Modifier.fillMaxWidth(), onClick = { onOpen(p.id) }, selected = p.id == selectedId) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 InitialAvatar(p.name)
                                 Spacer(Modifier.width(12.dp))
@@ -296,7 +296,7 @@ fun ProductEditScreen(productId: Long, onBack: () -> Unit) {
             if (pr > 0) {
                 val margin = (pr - c) / pr * 100
                 Text(
-                    str(R.string.margin_x_x_per_x, "%.1f".format(margin), Fmt.money(session.currency, pr - c), unit.ifBlank { "unit" }),
+                    str(R.string.margin_x_x_per_x, Fmt.isolate("%.1f".format(margin)), Fmt.money(session.currency, pr - c), unit.ifBlank { "unit" }),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (pr >= c) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error,
                 )
@@ -384,7 +384,7 @@ fun ProductEditScreen(productId: Long, onBack: () -> Unit) {
 /* ============================================================ Detail */
 
 @Composable
-fun ProductDetailScreen(productId: Long, nav: NavHostController) {
+fun ProductDetailScreen(productId: Long, nav: NavHostController, onBack: () -> Unit = { nav.popBackStack() }) {
     val container = LocalContainer.current
     val session by container.session.state.collectAsStateWithLifecycle()
     val product by remember(productId) { container.repo.product(productId) }.collectAsStateWithLifecycle(null)
@@ -400,7 +400,7 @@ fun ProductDetailScreen(productId: Long, nav: NavHostController) {
     val p = product
     ScreenScaffold(
         title = p?.name ?: str(R.string.product),
-        onBack = { nav.popBackStack() },
+        onBack = onBack,
         busy = runner.busy,
         actions = {
             if (session.can(Perm.CATALOG_MANAGE)) IconButton(onClick = { nav.navigate(Routes.productEdit(productId)) }) { Icon(Icons.Filled.Edit, str(R.string.edit)) }
@@ -431,7 +431,7 @@ fun ProductDetailScreen(productId: Long, nav: NavHostController) {
                     if (session.premiumActive) KeyValue(str(R.string.preferred_supplier), suppliers.firstOrNull { it.id == p.supplierId }?.name ?: "—")
                     KeyValue("SKU", p.sku ?: "—")
                     KeyValue(str(R.string.barcode), p.barcode ?: "—")
-                    KeyValue(str(R.string.low_stock_alert_at), "${Fmt.qty(p.lowStockThreshold)} ${p.unit}")
+                    KeyValue(str(R.string.low_stock_alert_at), Fmt.qtyUnit(p.lowStockThreshold, p.unit))
                     p.description?.let { Spacer(Modifier.height(6.dp)); Text(it, style = MaterialTheme.typography.bodyMedium) }
                 }
             }
@@ -460,7 +460,7 @@ fun ProductDetailScreen(productId: Long, nav: NavHostController) {
                         supplierHistory.forEachIndexed { i, h ->
                             Text(h.name + if (h.supplierId == p.supplierId) " · " + str(R.string.preferred) else "", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                str(R.string.supplier_history_x_x_x, "${Fmt.qty(h.quantity)} ${p.unit}", h.lastUnitCost?.let { Fmt.money(session.currency, it) } ?: "—",
+                                str(R.string.supplier_history_x_x_x, Fmt.qtyUnit(h.quantity, p.unit), h.lastUnitCost?.let { Fmt.money(session.currency, it) } ?: "—",
                                     h.lastDate?.let { Fmt.date(it) } ?: "—"),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
