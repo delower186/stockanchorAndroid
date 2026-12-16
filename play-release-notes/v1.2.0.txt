@@ -1,0 +1,42 @@
+<en-US>
+• Made for foldables and tablets: tabs at the side, and products, sales and the cart in two panes.
+• Arabic: the layout flips as soon as you change language, dates and numbers read in the right order, and invoice PDFs run right to left.
+• More of the app is translated, including team roles and expense categories.
+• Tidier forms and dates on wide and narrow screens.
+</en-US>
+<ar>
+• مصمّم للأجهزة القابلة للطي والأجهزة اللوحية: علامات التبويب على الجانب، والمنتجات والمبيعات والسلة في لوحتين.
+• العربية: يتغيّر اتجاه الشاشة فور تغيير اللغة، وتظهر التواريخ والأرقام بالترتيب الصحيح، وفواتير PDF من اليمين إلى اليسار.
+• ترجمة أجزاء أكثر من التطبيق، ومنها أدوار الفريق وفئات المصروفات.
+• نماذج وتواريخ أكثر ترتيبًا على الشاشات العريضة والضيقة.
+</ar>
+<bn-BD>
+• ফোল্ডেবল ও ট্যাবলেটের জন্য তৈরি: ট্যাব এখন পাশে, আর পণ্য, বিক্রয় ও কার্ট দুই প্যানেলে।
+• আরবি: ভাষা বদলালেই লেআউট ঘুরে যায়, তারিখ ও সংখ্যা ঠিক ক্রমে দেখায়, আর ইনভয়েস PDF ডান থেকে বামে।
+• টিমের ভূমিকা ও খরচের ক্যাটাগরিসহ অ্যাপের আরও অংশ অনুবাদ করা হয়েছে।
+• চওড়া ও সরু স্ক্রিনে ফর্ম ও তারিখ আরও গোছানো।
+</bn-BD>
+<de-DE>
+• Für Foldables und Tablets: Tabs an der Seite, Produkte, Verkäufe und Warenkorb in zwei Bereichen.
+• Arabisch: Das Layout wechselt sofort mit der Sprache, Datum und Zahlen stehen in der richtigen Reihenfolge, Rechnungs-PDFs laufen von rechts nach links.
+• Mehr Teile der App sind übersetzt, darunter Teamrollen und Ausgabenkategorien.
+• Aufgeräumtere Formulare und Datumsangaben auf breiten und schmalen Bildschirmen.
+</de-DE>
+<es-ES>
+• Pensada para plegables y tabletas: pestañas al lado, y productos, ventas y carrito en dos paneles.
+• Árabe: el diseño cambia al instante con el idioma, las fechas y los números se leen en orden y las facturas PDF van de derecha a izquierda.
+• Más partes de la app traducidas, como los roles del equipo y las categorías de gastos.
+• Formularios y fechas más ordenados en pantallas anchas y estrechas.
+</es-ES>
+<fr-FR>
+• Conçue pour les pliables et les tablettes : onglets sur le côté, produits, ventes et panier en deux volets.
+• Arabe : la mise en page suit aussitôt la langue, dates et nombres sont dans le bon ordre, et les factures PDF se lisent de droite à gauche.
+• Davantage de textes traduits, dont les rôles de l'équipe et les catégories de dépenses.
+• Formulaires et dates plus soignés sur écrans larges et étroits.
+</fr-FR>
+<hi-IN>
+• फ़ोल्डेबल और टैबलेट के लिए: टैब अब किनारे पर, और उत्पाद, बिक्री व कार्ट दो पैनल में।
+• अरबी: भाषा बदलते ही लेआउट पलट जाता है, तारीखें और संख्याएँ सही क्रम में दिखती हैं, और इनवॉइस PDF दाएँ से बाएँ चलते हैं।
+• टीम की भूमिकाओं और खर्च की श्रेणियों सहित ऐप के और हिस्से अनुवादित हैं।
+• चौड़ी और संकरी स्क्रीन पर फ़ॉर्म और तारीखें ज़्यादा सुथरी।
+</hi-IN>

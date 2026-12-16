@@ -3,7 +3,9 @@
 All notable changes to the Stock Anchor Android app. Google Play release notes, in every app language, are in
 [`play-release-notes/`](play-release-notes/).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-16
+
+Tag `v1.2.0`, versionCode 12.
 
 ### Added
 - **Foldables and tablets:** tabs move to the side, and wide screens show two panes: products with their details, sales
